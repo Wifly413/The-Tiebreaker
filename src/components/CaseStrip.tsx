@@ -34,7 +34,7 @@ export function CaseStrip({ decision, method, timestamp, onEdit }: CaseStripProp
       <button
         type="button"
         onClick={onEdit}
-        className="mono ml-auto flex shrink-0 items-center gap-1.5 border-b border-transparent pb-0.5 text-[0.75rem] text-ink transition-colors duration-150 hover:border-ink-3"
+        className="tap-area ml-auto flex shrink-0 items-center gap-1.5 border-b border-transparent pb-0.5 text-[0.8125rem] text-ink transition-colors duration-150 hover:border-ink-3"
       >
         <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
         Editar caso

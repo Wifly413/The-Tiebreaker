@@ -46,6 +46,7 @@ export function DossierForm({
   const isOverLimit = charCount > MAX_CHARS;
   const canSubmit = decision.trim().length > 0 && !loading && !isOverLimit;
   const serviceReady = serviceState === 'ready';
+  const selectedMethod = METHODS.find((method) => method.id === analysisType) ?? METHODS[0];
 
   const serviceNote = serviceReady
     ? `La lectura la genera ${serviceModel ?? 'el modelo configurado'} y se guarda en este navegador.`
@@ -78,18 +79,18 @@ export function DossierForm({
     <section aria-labelledby="pregunta" className="flex flex-col">
       <h1
         id="pregunta"
-        className="display max-w-[16ch] text-[clamp(2.25rem,4.4vw,3.5rem)] text-ink"
+        className="display max-w-[16ch] text-[clamp(2.25rem,4.4vw,3.125rem)] text-ink"
       >
         ¿Qué estás a punto de decidir?
       </h1>
 
-      <p className="mt-5 max-w-[52ch] text-[1rem] leading-[1.6] text-ink-2">
+      <p className="mt-4 max-w-[52ch] text-[1rem] leading-[1.6] text-ink-2">
         Escribe el dilema con las opciones que barajas y lo que está en juego: cifras, plazos,
-        personas que se ven afectadas. Cuanto más concreto sea el caso, más útil sale la lectura.
+        personas afectadas. Cuanto más concreto, más útil la lectura.
       </p>
 
       <form
-        className="mt-8"
+        className="mt-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (canSubmit) onSubmit();
@@ -128,7 +129,7 @@ export function DossierForm({
           </span>
         </div>
 
-        <div className="mt-10">
+        <div className="mt-6 sm:mt-8">
           <div className="flex items-baseline justify-between border-b border-rule pb-2">
             <h2 className="label">Método</h2>
             <span className="label">elige uno</span>
@@ -137,30 +138,31 @@ export function DossierForm({
           <div
             role="group"
             aria-label="Método de análisis"
-            className="mt-px grid grid-cols-1 gap-px border-b border-rule bg-rule sm:grid-cols-3"
+            className="mt-px grid grid-cols-3 gap-px border-b border-rule bg-rule"
           >
-            {METHODS.map((method, index) => (
+            {METHODS.map((method) => (
               <ModePlate
                 key={method.id}
                 method={method}
-                index={index}
-                total={METHODS.length}
                 selected={method.id === analysisType}
                 onSelect={() => onAnalysisTypeChange(method.id)}
               />
             ))}
           </div>
+          <p className="mt-3 text-[0.8125rem] leading-[1.5] text-ink-2 sm:hidden">
+            {selectedMethod.measures}
+          </p>
         </div>
 
-        <div className="mt-6">
+        <div className="mt-4 sm:mt-5">
           <button
             type="button"
             onClick={onToggleLens}
             aria-expanded={showLens}
             aria-controls="lente"
-            className="flex items-center gap-2 text-[0.75rem] text-ink-2 transition-colors duration-150 hover:text-ink"
+            className="tap-area flex items-center gap-2 text-[0.8125rem] text-ink-2 transition-colors duration-150 hover:text-ink"
           >
-            <span className="mono">{showLens ? 'Quitar la lente' : 'Añadir una lente'}</span>
+            <span>{showLens ? 'Quitar la lente' : 'Añadir una lente'}</span>
             {showLens ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
           </button>
 
@@ -184,7 +186,7 @@ export function DossierForm({
           )}
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row sm:items-center sm:gap-5">
+        <div className="mt-6 flex flex-col gap-3 border-t border-rule pt-5 sm:mt-8 sm:flex-row sm:items-center sm:gap-5">
           {serviceReady ? (
             <button
               type="submit"
@@ -210,14 +212,14 @@ export function DossierForm({
             </button>
           )}
 
-          <p className="label max-w-[38ch] leading-[1.5]">{serviceNote}</p>
+          <p className="max-w-[38ch] text-[0.8125rem] leading-[1.5] text-ink-2">{serviceNote}</p>
         </div>
 
         {serviceReady && (
           <button
             type="button"
             onClick={onLoadDemo}
-            className="mono mt-3 border-b border-ink-3 pb-0.5 text-[0.75rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
+            className="tap-area mt-3 border-b border-ink-3 pb-0.5 text-[0.8125rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
           >
             Ver el caso de ejemplo
           </button>
@@ -228,7 +230,7 @@ export function DossierForm({
             role="alert"
             className="mt-5 border border-signal/40 bg-signal-soft px-4 py-3 text-[0.875rem] leading-[1.5] text-ink"
           >
-            <span className="mono mr-2 text-[0.6875rem] text-signal">Error</span>
+            <span className="mono mr-2 text-[0.75rem] text-signal">Error</span>
             {error}
           </p>
         )}

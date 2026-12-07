@@ -41,8 +41,8 @@ function resolveSessionId(req) {
   return `ip-${hash.toString(36)}`;
 }
 
-function readVersion() {
-  return APP_VERSION;
+function fail(res, status, error, code) {
+  return res.status(status).json({ error, code });
 }
 
 export function createApp(config = readConfig()) {
@@ -78,7 +78,7 @@ export function createApp(config = readConfig()) {
       ready: isProviderConfigured(config),
       provider: 'opencode',
       model: config.model,
-      version: readVersion(),
+      version: APP_VERSION,
       limits: { windowMinutes: Math.round(config.rateLimit.windowMs / 60000), perWindow: config.rateLimit.max },
     });
   });
@@ -94,32 +94,35 @@ export function createApp(config = readConfig()) {
     const lens = typeof body.lens === 'string' ? body.lens.trim() : '';
 
     if (!ANALYSIS_TYPES.includes(analysisType)) {
-      return res.status(400).json({ error: 'Método de análisis desconocido.', code: 'BAD_METHOD' });
+      return fail(res, 400, 'Método de análisis desconocido.', 'BAD_METHOD');
     }
     if (!decision) {
-      return res.status(400).json({ error: 'Escribe tu dilema antes de pedir la lectura.', code: 'EMPTY_DECISION' });
+      return fail(res, 400, 'Escribe tu dilema antes de pedir la lectura.', 'EMPTY_DECISION');
     }
     if (decision.length > MAX_DECISION) {
-      return res
-        .status(400)
-        .json({ error: `El dilema no puede pasar de ${MAX_DECISION} caracteres.`, code: 'DECISION_TOO_LONG' });
+      return fail(
+        res,
+        400,
+        `El dilema no puede pasar de ${MAX_DECISION} caracteres.`,
+        'DECISION_TOO_LONG',
+      );
     }
     if (lens.length > MAX_LENS) {
-      return res
-        .status(400)
-        .json({ error: `La lente no puede pasar de ${MAX_LENS} caracteres.`, code: 'LENS_TOO_LONG' });
+      return fail(res, 400, `La lente no puede pasar de ${MAX_LENS} caracteres.`, 'LENS_TOO_LONG');
     }
     if (!isProviderConfigured(config)) {
-      return res.status(503).json({
-        error: 'El servidor no tiene configurada la clave del proveedor (OPENCODE_API_KEY). Mientras tanto, puedes ver el caso de ejemplo.',
-        code: 'NO_KEY',
-      });
+      return fail(
+        res,
+        503,
+        'El servidor no tiene configurada la clave del proveedor (OPENCODE_API_KEY). Mientras tanto, puedes ver el caso de ejemplo.',
+        'NO_KEY',
+      );
     }
 
     const limit = limiter.take(req.ip || 'unknown');
     if (!limit.ok) {
       res.setHeader('Retry-After', String(limit.retryAfter));
-      return res.status(limit.status).json({ error: limit.message, code: limit.status === 429 ? 'RATE_LIMIT' : 'DAILY_LIMIT' });
+      return fail(res, limit.status, limit.message, limit.status === 429 ? 'RATE_LIMIT' : 'DAILY_LIMIT');
     }
 
     const controller = new AbortController();
@@ -174,16 +177,16 @@ export function createApp(config = readConfig()) {
       if (error instanceof UpstreamError) {
         if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter));
         console.warn(`[analyze] error method=${analysisType} code=${error.code} status=${error.status}`);
-        return res.status(error.status).json({ error: error.message, code: error.code });
+        return fail(res, error.status, error.message, error.code);
       }
 
       console.error('[analyze] error inesperado', error instanceof Error ? error.message : error);
-      return res.status(500).json({ error: 'No se pudo completar el análisis. Vuelve a intentarlo.', code: 'INTERNAL' });
+      return fail(res, 500, 'No se pudo completar el análisis. Vuelve a intentarlo.', 'INTERNAL');
     }
   });
 
   app.use('/api', (req, res) => {
-    res.status(404).json({ error: 'Ruta de API no encontrada.', code: 'NOT_FOUND' });
+    fail(res, 404, 'Ruta de API no encontrada.', 'NOT_FOUND');
   });
 
   /* ------------------------------------------------------------------ static */
@@ -216,21 +219,20 @@ export function createApp(config = readConfig()) {
   /* ------------------------------------------------------------------ errores */
 
   app.use((req, res) => {
-    res.status(404).json({ error: 'Recurso no encontrado.', code: 'NOT_FOUND' });
+    fail(res, 404, 'Recurso no encontrado.', 'NOT_FOUND');
   });
 
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error?.type === 'entity.parse.failed') {
-      return res.status(400).json({ error: 'El cuerpo de la petición no es JSON válido.', code: 'BAD_BODY' });
+      return fail(res, 400, 'El cuerpo de la petición no es JSON válido.', 'BAD_BODY');
     }
     if (error?.type === 'entity.too.large') {
-      return res.status(413).json({ error: 'La petición es demasiado grande.', code: 'TOO_LARGE' });
+      return fail(res, 413, 'La petición es demasiado grande.', 'TOO_LARGE');
     }
     console.error('[server] error', error instanceof Error ? error.message : error);
-    return res.status(500).json({ error: 'Error interno del servidor.', code: 'INTERNAL' });
+    return fail(res, 500, 'Error interno del servidor.', 'INTERNAL');
   });
 
-  app.locals.limiter = limiter;
   return app;
 }

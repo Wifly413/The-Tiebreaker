@@ -152,7 +152,6 @@ async function requestCompletion(messages, config, signal, useJsonMode, sessionI
     text,
     usage: data.usage ?? null,
     model: data.model || config.model,
-    choice,
   };
 }
 

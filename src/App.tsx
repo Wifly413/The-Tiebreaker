@@ -6,6 +6,8 @@ import { useHistory } from './hooks/useHistory';
 import { useAnalysis } from './hooks/useAnalysis';
 import { useDarkMode } from './hooks/useDarkMode';
 import { useServiceStatus } from './hooks/useServiceStatus';
+import { prefersReducedMotion } from './hooks/usePrefersReducedMotion';
+import { createId, longDate } from './utils/shared';
 import { Nameplate, type AppView } from './components/Nameplate';
 import { DossierForm } from './components/DossierForm';
 import { ReadoutRail } from './components/ReadoutRail';
@@ -16,17 +18,6 @@ import { CopyButton } from './components/CopyButton';
 import { formatResultForClipboard } from './utils/formatClipboard';
 
 const LOADING_MESSAGES = ['Leyendo el caso', 'Pesando los factores', 'Redactando el veredicto'];
-const resultDate = new Intl.DateTimeFormat('es-ES', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 export default function App() {
   const [view, setView] = useState<AppView>('nuevo');
@@ -101,7 +92,7 @@ export default function App() {
     setResultStamp(Date.now());
     setEditingCase(false);
     addItem({
-      id: crypto.randomUUID(),
+      id: createId(),
       timestamp: Date.now(),
       decision: decision.trim(),
       analysisType,
@@ -203,7 +194,7 @@ export default function App() {
                     setEditingCase(false);
                     scrollToReading();
                   }}
-                  className="mono border-b border-ink-3 pb-0.5 text-[0.75rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
+                  className="tap-area border-b border-ink-3 pb-0.5 text-[0.8125rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
                 >
                   Volver a la lectura
                 </button>
@@ -219,7 +210,7 @@ export default function App() {
                         Lectura
                       </h2>
                       <span className="label">
-                        {resultStamp ? resultDate.format(new Date(resultStamp)) : ''}
+                        {resultStamp ? longDate.format(new Date(resultStamp)) : ''}
                       </span>
                     </div>
                     <CopyButton textToCopy={formatResultForClipboard(decision, result)} />
@@ -241,14 +232,14 @@ export default function App() {
               {history.length > 0 && (
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={exportHistory} className="btn btn-quiet">
-                    <span className="mono text-[0.6875rem]">Exportar JSON</span>
+                    <span>Exportar JSON</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowConfirmClear(true)}
                     className="btn btn-quiet-danger"
                   >
-                    <span className="mono text-[0.6875rem]">Vaciar archivo</span>
+                    <span>Vaciar archivo</span>
                   </button>
                 </div>
               )}
@@ -265,13 +256,14 @@ export default function App() {
 
       <footer className="border-t border-rule">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-2 px-5 py-6 sm:flex-row sm:items-baseline sm:justify-between sm:px-8">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="label">The Tiebreaker</span>
-            <span className="label">lectura de decisiones</span>
-          </span>
-          <span className="label">
-            Tres métodos: balanza ponderada, cara a cara, mapa estratégico.
-          </span>
+          <p className="text-[0.8125rem] text-ink">
+            <span className="font-semibold">The Tiebreaker</span>
+            <span className="text-ink-2"> lectura de decisiones</span>
+          </p>
+          <p className="max-w-[62ch] text-[0.8125rem] leading-[1.5] text-ink-2">
+            El archivo se guarda solo en este navegador. El texto del dilema se envía al modelo a
+            través del servidor de la app; la clave del proveedor no llega aquí.
+          </p>
         </div>
       </footer>
 
@@ -303,7 +295,7 @@ export default function App() {
                 className="btn btn-quiet"
                 autoFocus
               >
-                <span className="mono text-[0.6875rem]">Cancelar</span>
+                <span>Cancelar</span>
               </button>
               <button
                 type="button"
@@ -313,7 +305,7 @@ export default function App() {
                 }}
                 className="btn btn-danger"
               >
-                <span className="mono text-[0.6875rem]">Vaciar el archivo</span>
+                <span>Vaciar el archivo</span>
               </button>
             </div>
           </div>

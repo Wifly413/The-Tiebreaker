@@ -1,4 +1,5 @@
 import type { HeadToHeadResult } from '../../types/analysis';
+import { WeightTicks } from '../WeightTicks';
 
 export interface HeadToHeadViewProps {
   result: HeadToHeadResult;
@@ -7,21 +8,6 @@ export interface HeadToHeadViewProps {
 
 function optionLetter(index: number): string {
   return String.fromCharCode(65 + index);
-}
-
-function WeightTicks({ value }: { value: number }) {
-  return (
-    <span className="flex items-center gap-[3px]">
-      <span className="sr-only">Peso {value} de 3.</span>
-      {[1, 2, 3].map((tick) => (
-        <span
-          key={tick}
-          aria-hidden="true"
-          className={`h-[7px] w-[7px] ${tick <= value ? 'bg-ink' : 'bg-rule'}`}
-        />
-      ))}
-    </span>
-  );
 }
 
 export function HeadToHeadView({ result, dense = false }: HeadToHeadViewProps) {

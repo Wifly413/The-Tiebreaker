@@ -25,6 +25,7 @@ import type {
   StrategyQuadrants,
   StrategyResult,
 } from '../types/analysis';
+import { createId, isRecord, readStringArray, readText, type UnknownRecord } from '../utils/shared';
 import { normalizeAnalysisResult } from './useAnalysis';
 
 export const HISTORY_KEY = 'tiebreaker-history';
@@ -51,29 +52,7 @@ const LEGACY_OPEN_QUESTION_NOTE =
 const LEGACY_NEXT_STEP_NOTE =
   'Análisis migrado del formato anterior: no registró un primer paso.';
 
-type UnknownRecord = Record<string, unknown>;
-
 const ANALYSIS_TYPES: readonly AnalysisType[] = ['balance', 'head-to-head', 'strategy'];
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function readStringArray(value: unknown, maxLength: number): string[] {
-  if (!Array.isArray(value)) return [];
-  const items: string[] = [];
-  for (const entry of value) {
-    const item = readText(entry);
-    if (!item) continue;
-    items.push(item);
-    if (items.length >= maxLength) break;
-  }
-  return items;
-}
 
 function isAnalysisType(value: unknown): value is AnalysisType {
   return typeof value === 'string' && (ANALYSIS_TYPES as readonly string[]).includes(value);
@@ -84,18 +63,20 @@ function readTimestamp(value: unknown): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : Date.now();
 }
 
-function createId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 function localDateStamp(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/** Valida contra el contrato sin dejar que una entrada rota rompa el archivo. */
+function normalizeStored(result: unknown, type: AnalysisType): AnalysisResult | null {
+  try {
+    return normalizeAnalysisResult(result, type);
+  } catch {
+    return null;
+  }
 }
 
 /* -------------------------------------------------------------------------
@@ -104,6 +85,18 @@ function localDateStamp(date: Date): string {
 
 function legacyFactor(text: string, side: 'for' | 'against'): BalanceFactor {
   return { text, side, weight: 2, certainty: 'media', horizon: 'medio' };
+}
+
+/** Sobre común de una lectura migrada: el formato anterior no lo registraba. */
+function legacyEnvelope(verdict: string) {
+  return {
+    verdict,
+    confidence: 0,
+    decisiveFactor: LEGACY_DECISIVE_NOTE,
+    assumptions: [] as string[],
+    openQuestion: LEGACY_OPEN_QUESTION_NOTE,
+    nextStep: LEGACY_NEXT_STEP_NOTE,
+  };
 }
 
 /** Alterna a favor / en contra para no mostrar una columna entera primero. */
@@ -142,14 +135,8 @@ function migrateProsCons(result: UnknownRecord): BalanceResult | null {
 
   return {
     type: 'balance',
-    verdict: conclusion,
+    ...legacyEnvelope(conclusion),
     tilt: tiltFromFactors(factors),
-    // El formato anterior no medía confianza; 0 lo deja explícito.
-    confidence: 0,
-    decisiveFactor: LEGACY_DECISIVE_NOTE,
-    assumptions: [],
-    openQuestion: LEGACY_OPEN_QUESTION_NOTE,
-    nextStep: LEGACY_NEXT_STEP_NOTE,
     factors,
   };
 }
@@ -173,13 +160,8 @@ function migrateSwot(result: UnknownRecord): StrategyResult | null {
 
   return {
     type: 'strategy',
-    verdict: conclusion,
+    ...legacyEnvelope(conclusion),
     tilt: 0,
-    confidence: 0,
-    decisiveFactor: LEGACY_DECISIVE_NOTE,
-    assumptions: [],
-    openQuestion: LEGACY_OPEN_QUESTION_NOTE,
-    nextStep: LEGACY_NEXT_STEP_NOTE,
     quadrants,
     // El formato anterior no derivaba jugadas: no se inventan.
     moves: [],
@@ -217,26 +199,19 @@ function reviveHistoryItem(candidate: unknown): HistoryItem | null {
   const timestamp = readTimestamp(candidate.timestamp);
 
   // Esquema actual: se vuelve a normalizar para que localStorage corrupto o
-  // manual no pueda romper las vistas.
-  if (isAnalysisType(resultType)) {
-    try {
-      const result = normalizeAnalysisResult(resultRecord, resultType);
-      return { id, timestamp, decision, analysisType: resultType, customInstructions, result };
-    } catch {
-      return null;
-    }
-  }
-
-  const migrated = migrateLegacyResult(resultRecord);
-  if (!migrated) return null;
+  // manual no pueda romper las vistas. Formato anterior: se migra.
+  const result = isAnalysisType(resultType)
+    ? normalizeStored(resultRecord, resultType)
+    : migrateLegacyResult(resultRecord);
+  if (!result) return null;
 
   return {
     id,
     timestamp,
     decision,
-    analysisType: migrated.type,
+    analysisType: result.type,
     customInstructions,
-    result: migrated,
+    result,
   };
 }
 
@@ -303,14 +278,9 @@ export function useHistory(): UseHistoryReturn {
 
   const addItem = useCallback((item: HistoryItem) => {
     if (item.result.type !== item.analysisType) return;
-
-    let result: AnalysisResult;
-    try {
-      result = normalizeAnalysisResult(item.result, item.analysisType);
-    } catch {
-      // Entrada que no cumple el contrato: no se guarda rota.
-      return;
-    }
+    // Entrada que no cumple el contrato: no se guarda rota.
+    const result = normalizeStored(item.result, item.analysisType);
+    if (!result) return;
 
     const normalizedItem: HistoryItem = { ...item, result };
     setHistory((previous) =>

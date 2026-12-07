@@ -36,7 +36,7 @@ export function CopyButton({ textToCopy, label = 'Copiar lectura' }: CopyButtonP
       ) : (
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
       )}
-      <span className="mono text-[0.6875rem]">{copied ? 'Copiado' : label}</span>
+      <span>{copied ? 'Copiado' : label}</span>
     </button>
   );
 }

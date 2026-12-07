@@ -55,9 +55,5 @@ export function createLimiter({ windowMs, max, dailyLimit }) {
       dayCount += 1;
       return { ok: true };
     },
-
-    stats() {
-      return { day, dayCount, dailyLimit, activeIps: windows.size };
-    },
   };
 }

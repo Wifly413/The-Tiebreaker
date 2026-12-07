@@ -6,8 +6,6 @@ export interface MethodSpec {
   name: string;
   /** Qué mide, en una línea. */
   measures: string;
-  /** Qué devuelve, para la columna de lectura. */
-  returns: string[];
   /** Cuándo elegirlo. */
   useWhen: string;
 }
@@ -17,21 +15,18 @@ export const METHODS: MethodSpec[] = [
     id: 'balance',
     name: 'Balanza ponderada',
     measures: 'Pondera cada razón por impacto, certeza y plazo. La aguja marca el desempate.',
-    returns: ['Factores ponderados en dos columnas', 'Inclinación neta de la balanza', 'El factor que decide'],
     useWhen: 'Un sí o un no, con pros y contras que no pesan lo mismo.',
   },
   {
     id: 'head-to-head',
     name: 'Cara a cara',
     measures: 'Enfrenta tus opciones contra criterios ponderados y las puntúa de 0 a 10.',
-    returns: ['Matriz de puntuaciones', 'Ganador, margen y trade-off', 'El criterio que inclina'],
     useWhen: 'Dos o tres opciones concretas y criterios comparables.',
   },
   {
     id: 'strategy',
     name: 'Mapa estratégico',
     measures: 'Convierte el FODA en cuatro jugadas: atacar, defender, corregir y mitigar.',
-    returns: ['Cuatro cuadrantes del caso', 'Cuatro jugadas priorizadas', 'El primer movimiento'],
     useWhen: 'Una situación que hay que leer antes de decidir el movimiento.',
   },
 ];

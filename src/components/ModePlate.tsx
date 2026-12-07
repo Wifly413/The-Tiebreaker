@@ -56,13 +56,11 @@ function InstrumentGlyph({ id, className = '' }: { id: MethodSpec['id']; classNa
 
 interface ModePlateProps {
   method: MethodSpec;
-  index: number;
-  total: number;
   selected: boolean;
   onSelect: () => void;
 }
 
-export function ModePlate({ method, index, total, selected, onSelect }: ModePlateProps) {
+export function ModePlate({ method, selected, onSelect }: ModePlateProps) {
   // En claro la placa activa es una estampa de tinta; en oscuro se invierte el
   // campo y sería la superficie más brillante de la página, así que se marca
   // con filete y un paso de superficie (la elevación va por filete).
@@ -72,32 +70,26 @@ export function ModePlate({ method, index, total, selected, onSelect }: ModePlat
   const glyph = selected
     ? 'text-paper dark:text-ink-2'
     : 'text-ink-2 group-hover:text-ink';
-  const indexColor = selected ? 'text-paper/70 dark:text-ink-2' : 'text-ink-2';
 
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`group grid h-full grid-cols-[46px_1fr] items-start gap-x-4 p-4 text-left transition-colors duration-150 sm:flex sm:flex-col sm:justify-between sm:p-5 ${shell}`}
+      className={`group flex h-full flex-col items-start p-3 text-left transition-colors duration-150 sm:justify-between sm:p-4 ${shell}`}
     >
-      <span className="flex flex-col items-start gap-2 sm:w-full sm:flex-row sm:items-start sm:justify-between">
-        <InstrumentGlyph id={method.id} className={`h-7 w-auto sm:h-8 ${glyph}`} />
-        <span className={`mono text-[0.625rem] ${indexColor}`}>
-          {String(index + 1).padStart(2, '0')}/{String(total).padStart(2, '0')}
-        </span>
-      </span>
+      <InstrumentGlyph id={method.id} className={`h-7 w-auto sm:h-8 ${glyph}`} />
 
-      <span className="block sm:mt-8">
+      <span className="mt-2 block sm:mt-6">
         <span
-          className={`block text-[0.9375rem] font-semibold leading-tight tracking-[-0.01em] ${
+          className={`block text-[0.8125rem] font-semibold leading-tight tracking-[-0.01em] sm:text-[0.9375rem] ${
             selected ? 'text-paper dark:text-ink' : 'text-ink'
           }`}
         >
           {method.name}
         </span>
         <span
-          className={`mt-1.5 block text-[0.75rem] leading-[1.45] sm:mt-2 ${
+          className={`mt-1.5 hidden text-[0.75rem] leading-[1.45] sm:mt-2 sm:block ${
             selected ? 'text-paper/75 dark:text-ink-2' : 'text-ink-2'
           }`}
         >

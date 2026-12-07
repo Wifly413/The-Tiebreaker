@@ -32,7 +32,7 @@ export function Nameplate({ view, onViewChange, historyCount, isDark, onToggleTh
         type="button"
         onClick={() => onViewChange(id)}
         aria-current={active ? 'page' : undefined}
-        className={`mono whitespace-nowrap border-b pb-1 text-[0.75rem] transition-colors duration-150 ${
+        className={`tap-area whitespace-nowrap border-b pb-1 text-[0.8125rem] font-medium transition-colors duration-150 ${
           active
             ? 'border-ink text-ink'
             : 'border-transparent text-ink-2 hover:border-rule-strong hover:text-ink'
@@ -68,7 +68,7 @@ export function Nameplate({ view, onViewChange, historyCount, isDark, onToggleTh
           <button
             type="button"
             onClick={onToggleTheme}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-rule text-ink-2 transition-colors duration-150 hover:border-ink-3 hover:text-ink"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-rule text-ink-2 transition-colors duration-150 hover:border-ink-3 hover:text-ink pointer-fine:h-10 pointer-fine:w-10"
             aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
             title={isDark ? 'Modo claro' : 'Modo oscuro'}
           >

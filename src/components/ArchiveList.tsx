@@ -2,18 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Trash2, Undo2 } from 'lucide-react';
 import type { HistoryItem } from '../types/analysis';
 import { methodName } from '../constants/methods';
+import { longDate } from '../utils/shared';
 import { AnalysisView } from './AnalysisView';
 import { CopyButton } from './CopyButton';
 import { formatResultForClipboard } from '../utils/formatClipboard';
 
 const shortDate = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
-const longDate = new Intl.DateTimeFormat('es-ES', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
 
 interface ArchiveListProps {
   history: HistoryItem[];
@@ -50,7 +44,7 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
   if (history.length === 0) {
     return (
       <div className="py-14 sm:py-20">
-        <p className="mono text-[0.6875rem] text-ink-2">Archivo vacío</p>
+        <p className="mono text-[0.75rem] text-ink-2">Archivo vacío</p>
         <h2 className="mt-3 max-w-[24ch] text-[1.25rem] font-semibold leading-snug">
           Aquí se acumulan las lecturas que vayas guardando.
         </h2>
@@ -59,7 +53,7 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
           paso. Nada se envía a ningún servidor.
         </p>
         <button type="button" onClick={onStartNew} className="btn btn-quiet mt-6">
-          <span className="mono text-[0.6875rem]">Empezar un caso</span>
+          <span>Empezar un caso</span>
         </button>
       </div>
     );
@@ -77,7 +71,7 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
         return (
           <article key={item.id} className="border-b border-rule">
             <div className="group flex items-start gap-3 py-4 sm:gap-5 sm:py-5">
-              <span className="mono hidden w-5 shrink-0 pt-1 text-[0.625rem] text-ink-3 sm:block">
+              <span className="mono hidden w-5 shrink-0 pt-1 text-[0.75rem] text-ink-3 sm:block">
                 {String(index + 1).padStart(2, '0')}
               </span>
 
@@ -158,7 +152,7 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
           <button
             type="button"
             onClick={handleUndo}
-            className="flex shrink-0 items-center gap-1.5 border-b border-ink-3 pb-0.5 text-[0.75rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
+            className="tap-area flex shrink-0 items-center gap-1.5 border-b border-ink-3 pb-0.5 text-[0.8125rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             Deshacer

@@ -1,19 +1,21 @@
 import type { CSSProperties } from 'react';
+import { clamp } from '../utils/shared';
 
 export interface BeamProps {
   /** -100 … +100. Positivo = el platillo izquierdo baja. */
   tilt: number;
   leftLabel?: string;
   rightLabel?: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   showReadout?: boolean;
+  /** Sin lectura todavía: anuncia la balanza en reposo y atenúa el trazo, sin falsa inclinación. */
+  idle?: boolean;
 }
 
 /** La aguja se asienta una sola vez. Solo `transform`, mismo ease que el resto del producto. */
 const TRANSITION = 'transform 560ms cubic-bezier(0.16, 1, 0.3, 1)';
 
 interface Geometry {
-  width: number;
   height: number;
   pivotX: number;
   pivotY: number;
@@ -33,9 +35,8 @@ interface Geometry {
   beamWidth: number;
 }
 
-const GEOMETRY: Record<'sm' | 'md', Geometry> = {
+const GEOMETRY: Record<'sm' | 'md' | 'lg', Geometry> = {
   sm: {
-    width: 96,
     height: 58,
     pivotX: 48,
     pivotY: 16,
@@ -54,7 +55,6 @@ const GEOMETRY: Record<'sm' | 'md', Geometry> = {
     beamWidth: 1,
   },
   md: {
-    width: 420,
     height: 150,
     pivotX: 210,
     pivotY: 42,
@@ -72,11 +72,25 @@ const GEOMETRY: Record<'sm' | 'md', Geometry> = {
     pivotDot: 1.8,
     beamWidth: 1.25,
   },
+  lg: {
+    height: 270,
+    pivotX: 240,
+    pivotY: 64,
+    halfBeam: 200,
+    maxAngle: 14,
+    chain: 46,
+    panHalf: 26,
+    panSag: 11,
+    standSpread: 62,
+    baseOverhang: 42,
+    groundY: 236,
+    railInset: 20,
+    tick: 6,
+    pivotRadius: 5.5,
+    pivotDot: 2.2,
+    beamWidth: 1.25,
+  },
 };
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 function signedNumber(value: number): string {
   if (value > 0) return `+${value}`;
@@ -90,8 +104,10 @@ export function Beam({
   rightLabel = 'En contra',
   size = 'md',
   showReadout = true,
+  idle = false,
 }: BeamProps) {
   const g = GEOMETRY[size];
+  const width = g.pivotX * 2;
   const value = Number.isFinite(tilt) ? Math.round(clamp(tilt, -100, 100)) : 0;
   const magnitude = Math.abs(value);
   const reading = value > 0 ? 'a favor' : value < 0 ? 'en contra' : 'en equilibrio';
@@ -151,19 +167,21 @@ export function Beam({
   ));
 
   return (
-    <div className={size === 'md' ? 'w-full max-w-[420px]' : 'w-24'}>
+    <div className={size === 'sm' ? 'w-24' : size === 'md' ? 'w-full max-w-[420px]' : 'w-full'}>
       <svg
-        viewBox={`0 0 ${g.width} ${g.height}`}
+        viewBox={`0 0 ${width} ${g.height}`}
         className="block h-auto w-full"
         role="img"
-        aria-label={`Inclinación ${magnitude} de 100 ${reading}`}
+        aria-label={
+          idle ? 'Balanza en reposo, lectura sin calcular' : `Inclinación ${magnitude} de 100 ${reading}`
+        }
         focusable="false"
       >
         {/* Rail de referencia: la posición de reposo de la viga. */}
         <line
           x1={g.railInset}
           y1={g.pivotY}
-          x2={g.width - g.railInset}
+          x2={width - g.railInset}
           y2={g.pivotY}
           className="stroke-rule"
           strokeWidth={1}
@@ -172,24 +190,18 @@ export function Beam({
         />
 
         {/* Marcas de calibración en los extremos del reposo. */}
-        <line
-          x1={g.pivotX - g.halfBeam}
-          y1={g.pivotY - g.tick}
-          x2={g.pivotX - g.halfBeam}
-          y2={g.pivotY + g.tick}
-          className="stroke-rule-strong"
-          strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
-        />
-        <line
-          x1={g.pivotX + g.halfBeam}
-          y1={g.pivotY - g.tick}
-          x2={g.pivotX + g.halfBeam}
-          y2={g.pivotY + g.tick}
-          className="stroke-rule-strong"
-          strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
-        />
+        {[g.pivotX - g.halfBeam, g.pivotX + g.halfBeam].map((x) => (
+          <line
+            key={x}
+            x1={x}
+            y1={g.pivotY - g.tick}
+            x2={x}
+            y2={g.pivotY + g.tick}
+            className="stroke-rule-strong"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
 
         {/* Soporte del instrumento. */}
         <g className="stroke-ink" fill="none" strokeWidth={1}>
@@ -211,7 +223,12 @@ export function Beam({
         </g>
 
         {/* Viga: lo único que se mueve. */}
-        <g style={beamTransform} className="stroke-ink" fill="none" strokeWidth={g.beamWidth}>
+        <g
+          style={beamTransform}
+          className={idle ? 'stroke-ink-2' : 'stroke-ink'}
+          fill="none"
+          strokeWidth={g.beamWidth}
+        >
           <line
             x1={g.pivotX - g.halfBeam}
             y1={g.pivotY}
@@ -219,20 +236,16 @@ export function Beam({
             y2={g.pivotY}
             vectorEffect="non-scaling-stroke"
           />
-          <line
-            x1={g.pivotX - g.halfBeam}
-            y1={g.pivotY - g.tick * 0.8}
-            x2={g.pivotX - g.halfBeam}
-            y2={g.pivotY + g.tick * 0.8}
-            vectorEffect="non-scaling-stroke"
-          />
-          <line
-            x1={g.pivotX + g.halfBeam}
-            y1={g.pivotY - g.tick * 0.8}
-            x2={g.pivotX + g.halfBeam}
-            y2={g.pivotY + g.tick * 0.8}
-            vectorEffect="non-scaling-stroke"
-          />
+          {[g.pivotX - g.halfBeam, g.pivotX + g.halfBeam].map((x) => (
+            <line
+              key={x}
+              x1={x}
+              y1={g.pivotY - g.tick * 0.8}
+              x2={x}
+              y2={g.pivotY + g.tick * 0.8}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
         </g>
 
         {/* Pivote: la marca de calibración en lápiz rojo. */}
@@ -250,7 +263,7 @@ export function Beam({
         {pans}
       </svg>
 
-      {size === 'md' ? (
+      {size !== 'sm' ? (
         <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-baseline gap-3 border-t border-rule pt-2">
           <span className="label">{leftLabel}</span>
           {showReadout ? (

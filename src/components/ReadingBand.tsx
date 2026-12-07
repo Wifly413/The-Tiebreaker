@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { AnalysisResult } from '../types/analysis';
 import { METHOD_BY_ID, READ_LABELS } from '../constants/methods';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { clamp } from '../utils/shared';
 import { Beam } from './Beam';
 
 export interface ReadingBandProps {
@@ -11,28 +13,6 @@ export interface ReadingBandProps {
 }
 
 const REVEAL_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
-
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => setReduced(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
-
-  return reduced;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 export function ReadingBand({ result, dense = false }: ReadingBandProps) {
   const reduced = usePrefersReducedMotion();

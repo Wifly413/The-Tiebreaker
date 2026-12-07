@@ -1,5 +1,6 @@
 import type { BalanceFactor, BalanceResult, Certainty } from '../../types/analysis';
 import { READ_LABELS } from '../../constants/methods';
+import { WeightTicks } from '../WeightTicks';
 
 export interface BalanceViewProps {
   result: BalanceResult;
@@ -23,21 +24,6 @@ const STRENGTH = new Intl.NumberFormat('es-ES', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
-
-function WeightTicks({ value }: { value: number }) {
-  return (
-    <span className="flex items-center gap-[3px]">
-      <span className="sr-only">Peso {value} de 3.</span>
-      {[1, 2, 3].map((tick) => (
-        <span
-          key={tick}
-          aria-hidden="true"
-          className={`h-[7px] w-[7px] ${tick <= value ? 'bg-ink' : 'bg-rule'}`}
-        />
-      ))}
-    </span>
-  );
-}
 
 function FactorList({ factors, dense }: { factors: BalanceFactor[]; dense: boolean }) {
   return (

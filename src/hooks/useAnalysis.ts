@@ -1,16 +1,17 @@
 /**
- * Hook de análisis: llamada a Gemini, normalización defensiva y errores legibles.
+ * Hook de análisis: llamada al proveedor, normalización defensiva y errores legibles.
  *
  * Nada de lo que devuelve el modelo llega a la UI sin pasar por
- * `parseAnalysisResult`: se recortan las cifras, se validan los enums, se ajustan
- * las matrices al tamaño real de opciones y criterios y se recalculan ganador y
- * segundo puesto con los totales ponderados. Si la respuesta no cumple el
+ * `normalizeAnalysisResult`: se recortan las cifras, se validan los enums, se
+ * ajustan las matrices al tamaño real de opciones y criterios y se recalculan
+ * ganador y segundo puesto con los totales ponderados. Si la respuesta no cumple el
  * contrato, se lanza un error legible en vez de dejar datos rotos en pantalla.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AnalysisRequestError, requestAnalysis } from '../api';
+import { clampInteger, isRecord, readStringArray, readText, type UnknownRecord } from '../utils/shared';
 import type {
   AnalysisEnvelope,
   AnalysisResult,
@@ -50,8 +51,6 @@ const MOVE_KINDS: readonly StrategyMoveKind[] = ['atacar', 'defender', 'corregir
    Mensajes. Español de España, tuteo, sin mojibake.
    ------------------------------------------------------------------------- */
 
-const MSG_MISSING_KEY =
-  'Falta GEMINI_API_KEY: añade tu clave al archivo .env y reinicia el servidor. Mientras tanto, puedes ver la lectura del caso de ejemplo.';
 const MSG_EMPTY_DECISION = 'Escribe tu dilema antes de pedir la lectura.';
 const MSG_EMPTY_RESPONSE = 'La IA devolvió una respuesta vacía. Vuelve a intentarlo.';
 const MSG_INVALID_JSON = 'La IA devolvió una respuesta que no es JSON válido. Vuelve a intentarlo.';
@@ -62,44 +61,13 @@ const MSG_UNKNOWN = 'No se pudo completar el análisis. Vuelve a intentarlo.';
    Utilidades de normalización
    ------------------------------------------------------------------------- */
 
-type UnknownRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function readStringArray(value: unknown, maxLength: number): string[] {
-  if (!Array.isArray(value)) return [];
-  const items: string[] = [];
-  for (const entry of value) {
-    const item = readText(entry);
-    if (!item) continue;
-    items.push(item);
-    if (items.length >= maxLength) break;
-  }
-  return items;
-}
-
 function readEnum<const T extends readonly string[]>(value: unknown, allowed: T): T[number] | null {
   if (typeof value !== 'string') return null;
   return (allowed as readonly string[]).includes(value) ? (value as T[number]) : null;
 }
 
-function clampInteger(value: unknown, min: number, max: number, fallback: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, Math.round(parsed)));
-}
-
-function normalizeWeight(value: unknown): 1 | 2 | 3 {
-  return clampInteger(value, 1, 3, 2) as 1 | 2 | 3;
-}
-
-function normalizePriority(value: unknown): 1 | 2 | 3 {
+/** Peso de un criterio y prioridad de una jugada comparten la misma escala 1-3. */
+function normalizeScale(value: unknown): 1 | 2 | 3 {
   return clampInteger(value, 1, 3, 2) as 1 | 2 | 3;
 }
 
@@ -146,7 +114,7 @@ function normalizeBalanceResult(raw: UnknownRecord, envelope: AnalysisEnvelope):
     factors.push({
       text,
       side,
-      weight: normalizeWeight(entry.weight),
+      weight: normalizeScale(entry.weight),
       certainty: readEnum(entry.certainty, CERTAINTIES) ?? 'media',
       horizon: readEnum(entry.horizon, HORIZONS) ?? 'medio',
     });
@@ -180,7 +148,7 @@ function normalizeHeadToHeadResult(
     if (!isRecord(entry)) continue;
     const name = readText(entry.name);
     if (!name) continue;
-    criteria.push({ name, weight: normalizeWeight(entry.weight) });
+    criteria.push({ name, weight: normalizeScale(entry.weight) });
     if (criteria.length >= MAX_CRITERIA) break;
   }
   if (criteria.length === 0) throw new AnalysisValidationError(MSG_INCOMPLETE);
@@ -239,7 +207,7 @@ function normalizeStrategyResult(raw: UnknownRecord, envelope: AnalysisEnvelope)
     const title = readText(entry.title);
     const detail = readText(entry.detail);
     if (!kind || !title || !detail) continue;
-    moves.push({ kind, title, detail, priority: normalizePriority(entry.priority) });
+    moves.push({ kind, title, detail, priority: normalizeScale(entry.priority) });
     if (moves.length >= MAX_MOVES) break;
   }
   if (moves.length === 0) throw new AnalysisValidationError(MSG_INCOMPLETE);
@@ -349,23 +317,26 @@ export function useAnalysis(): UseAnalysisReturn {
     };
   }, []);
 
-  const reset = useCallback(() => {
+  const clear = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
     inFlightRef.current = false;
     setLoading(false);
     setError('');
-    setResult(null);
   }, []);
 
-  const loadDemo = useCallback((demo: AnalysisResult) => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    inFlightRef.current = false;
-    setLoading(false);
-    setError('');
-    setResult(demo);
-  }, []);
+  const reset = useCallback(() => {
+    clear();
+    setResult(null);
+  }, [clear]);
+
+  const loadDemo = useCallback(
+    (demo: AnalysisResult) => {
+      clear();
+      setResult(demo);
+    },
+    [clear],
+  );
 
   const analyze = useCallback(
     async (
