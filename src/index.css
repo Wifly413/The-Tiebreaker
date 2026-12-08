@@ -117,6 +117,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
+    /* Las anclas y el foco no caen bajo la cabecera pegajosa. */
+    scroll-padding-top: 7rem;
     overflow-x: clip;
   }
 
@@ -157,8 +159,9 @@
     color: inherit;
   }
 
+  /* Sin resize: none; el alto lo da field-sizing y el ajuste manual queda en vertical. */
   textarea {
-    resize: none;
+    resize: vertical;
   }
 
   ::selection {
@@ -218,7 +221,6 @@
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
     letter-spacing: -0.02em;
   }
 
@@ -244,12 +246,19 @@
     transition: border-color var(--dur-1) var(--ease-standard),
       background-color var(--dur-1) var(--ease-standard);
   }
+  /* Crece con el texto. Sin soporte, la altura mínima queda fija y el texto se desplaza. */
+  textarea.field {
+    field-sizing: content;
+    max-block-size: 24lh;
+  }
   .field::placeholder {
     color: var(--ink-2);
     opacity: 1;
   }
-  .field:hover {
-    border-bottom-color: var(--ink);
+  @media (hover: hover) {
+    .field:hover {
+      border-bottom-color: var(--ink);
+    }
   }
   /* En oscuro basta ink-3 para pasar 3:1 sin dibujar un filete brillante. */
   :root[data-theme="dark"] .field:not(:focus) {
@@ -316,11 +325,8 @@
     padding-inline: 24px;
     font-size: 0.9375rem;
   }
-  .btn-primary:hover:not(:disabled) {
-    background: var(--btn-bg-hover);
-    border-color: var(--btn-bg-hover);
-  }
-  .btn-primary:disabled {
+  .btn-primary:disabled,
+  .btn-primary[aria-disabled="true"] {
     background: var(--btn-bg-disabled);
     border-color: var(--btn-bg-disabled);
     color: var(--btn-fg-disabled);
@@ -331,21 +337,11 @@
     color: var(--ink-2);
     border-color: var(--rule);
   }
-  .btn-quiet:hover:not(:disabled) {
-    color: var(--ink);
-    border-color: var(--ink-3);
-    background: var(--paper-3);
-  }
 
   .btn-quiet-danger {
     background: transparent;
     color: var(--ink-2);
     border-color: var(--rule);
-  }
-  .btn-quiet-danger:hover:not(:disabled) {
-    color: var(--signal);
-    border-color: var(--signal);
-    background: var(--signal-soft);
   }
 
   .btn-danger {
@@ -353,18 +349,42 @@
     color: var(--paper);
     border-color: var(--signal-deep);
   }
-  .btn-danger:hover:not(:disabled) {
-    background: var(--signal-deep-hover);
-    border-color: var(--signal-deep-hover);
+
+  /* Los estados de hover solo existen donde hay un puntero con hover: en táctil no se quedan pegados. */
+  @media (hover: hover) {
+    .btn-primary:not(:disabled, [aria-disabled="true"]):hover {
+      background: var(--btn-bg-hover);
+      border-color: var(--btn-bg-hover);
+    }
+    .btn-quiet:not(:disabled):hover {
+      color: var(--ink);
+      border-color: var(--ink-3);
+      background: var(--paper-3);
+    }
+    .btn-quiet-danger:not(:disabled):hover {
+      color: var(--signal);
+      border-color: var(--signal);
+      background: var(--signal-soft);
+    }
+    .btn-danger:not(:disabled):hover {
+      background: var(--signal-deep-hover);
+      border-color: var(--signal-deep-hover);
+    }
   }
 
-  .dialog-overlay {
-    background: var(--scrim);
-    animation: overlay-in var(--dur-2) var(--ease-standard) both;
+  /* Sin bloquear el scroll de html/body: el contenido del diálogo y el fondo no encadenan el scroll a la página. */
+  dialog:modal {
+    overscroll-behavior: contain;
   }
-
   .dialog-panel {
     animation: panel-in var(--dur-3) var(--ease-out) both;
+  }
+  .dialog-panel::backdrop {
+    /* El fondo debe ser un contenedor de scroll para que overscroll-behavior le aplique. */
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: var(--scrim);
+    animation: overlay-in var(--dur-2) var(--ease-standard) both;
   }
 }
 
@@ -396,5 +416,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Un spinner de carga indica trabajo en curso, no movimiento decorativo: sigue girando. */
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
   }
 }

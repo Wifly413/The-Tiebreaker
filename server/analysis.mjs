@@ -36,7 +36,7 @@ const ENVELOPE = `{
   "openQuestion": "la pregunta cuya respuesta reduciría más la incertidumbre",
   "nextStep": "acción concreta de menos de una hora, ejecutable esta semana"`;
 
-export const MODE_RULES = {
+const MODE_RULES = {
   balance: `Método: BALANZA PONDERADA.
 Devuelve entre 6 y 10 factores, con al menos 3 por cada lado.
 Cada factor es una razón concreta del caso, no una categoría: "el sueldo sube un 18% y la mudanza cuesta 4.000 €", no "mejora económica".
@@ -67,7 +67,7 @@ Cada "detail" nombra explícitamente el factor interno y el externo que cruza, y
 El "title" de cada jugada es un imperativo corto (máximo 8 palabras).`,
 };
 
-export const MODE_SHAPES = {
+const MODE_SHAPES = {
   balance: `${ENVELOPE},
   "factors": [
     {
@@ -105,13 +105,6 @@ export const MODE_SHAPES = {
     }
   ]
 }`,
-};
-
-export const VALID_VALUES = {
-  side: ['for', 'against'],
-  certainty: ['alta', 'media', 'baja'],
-  horizon: ['corto', 'medio', 'largo'],
-  kind: ['atacar', 'defender', 'corregir', 'mitigar'],
 };
 
 const FORMAT_RULES = `FORMATO DE RESPUESTA (obligatorio):

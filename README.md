@@ -33,7 +33,7 @@ navegador ──► /api/analyze ──► servidor Node ──► OpenCode Cons
 ## Desarrollo local
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local     # y pon tu OPENCODE_API_KEY
 npm run dev                    # Vite en :3000 + API en :3001 (proxy /api)
 ```
@@ -45,7 +45,10 @@ ejemplo queda como enlace secundario.
 ```bash
 npm run build      # front a dist/
 npm start          # sirve dist/ + API (PORT, por defecto 3001)
-npm run lint       # tsc --noEmit
+npm run lint       # tipos estrictos y detección de variables y parámetros sin usar
+npm run check      # tipos, compilación y todos los tests (lo mismo que ejecuta CI)
+npm test           # unitarios + API
+npm run test:unit  # normalización, archivo local y copia (node --test)
 npm run test:api   # tests de la API con un proveedor falso (sin red ni saldo)
 ```
 
@@ -131,10 +134,13 @@ server/                    API + prompts + cliente del proveedor + límites
   config.mjs               variables de entorno
   rateLimit.mjs            límites por IP y diario
 scripts/mock-provider.mjs  proveedor falso para probar sin saldo
-scripts/test-api.mjs       suite de la API (35 comprobaciones)
+scripts/test-api.mjs       suite de la API (42 comprobaciones)
+tests/*.test.ts            tests unitarios del cliente (node --test + tsx)
 src/                       React: expediente, lectura (aguja + banda), archivo
 src/api.ts                 cliente de /api
-src/hooks/useAnalysis.ts   petición + normalización defensiva
+src/domain/analysisResult.ts  normalización de respuestas y cálculo de la clasificación
+src/domain/history.ts      contrato del archivo local y migración del historial
+src/hooks/useAnalysis.ts   petición y estado de la lectura
 src/hooks/useServiceStatus.ts  ¿hay clave en el servidor? → CTA correcta
 src/data/demoCases.ts      lecturas de ejemplo (sin API)
 ```

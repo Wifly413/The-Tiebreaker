@@ -1,5 +1,6 @@
 import { PencilLine } from 'lucide-react';
 import type { MethodSpec } from '../constants/methods';
+import { shortDate } from '../utils/shared';
 
 interface CaseStripProps {
   decision: string;
@@ -7,12 +8,6 @@ interface CaseStripProps {
   timestamp: number | null;
   onEdit: () => void;
 }
-
-const stripDate = new Intl.DateTimeFormat('es-ES', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
 
 /**
  * Con una lectura en pantalla, el expediente se pliega a una sola franja: la
@@ -25,7 +20,7 @@ export function CaseStrip({ decision, method, timestamp, onEdit }: CaseStripProp
       <span className="label shrink-0">{method.name}</span>
       {timestamp ? (
         <time className="label shrink-0" dateTime={new Date(timestamp).toISOString()}>
-          {stripDate.format(new Date(timestamp))}
+          {shortDate.format(new Date(timestamp))}
         </time>
       ) : null}
       <p className="order-last w-full truncate text-[0.875rem] text-ink-2 sm:order-none sm:w-auto sm:flex-1">

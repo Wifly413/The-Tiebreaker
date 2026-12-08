@@ -4,50 +4,32 @@
  *
  * Uso: npm run test:api   (antes: npm run build, para probar también el front)
  */
-import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createApp } from '../server/app.mjs';
+import { readConfig } from '../server/config.mjs';
+import { normalizeAnalysisResult } from '../src/domain/analysisResult.ts';
+import { createMockProvider } from './mock-provider.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const children = [];
+const servers = [];
 const results = [];
+let skipped = 0;
 
 function check(name, ok, detail = '') {
   results.push({ name, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`);
 }
 
-function start(file, env, label) {
-  const child = spawn(process.execPath, [file], {
-    cwd: root,
-    env: { ...process.env, ...env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let output = '';
-  child.stdout.on('data', (chunk) => {
-    output += chunk;
-  });
-  child.stderr.on('data', (chunk) => {
-    output += chunk;
-  });
-  child.on('exit', (code) => {
-    if (code && code !== 0) console.error(`[${label}] salió con ${code}: ${output.slice(-400)}`);
-  });
-  children.push(child);
-  return child;
-}
-
-async function waitFor(url, tries = 80) {
-  for (let i = 0; i < tries; i++) {
-    try {
-      const response = await fetch(url);
-      if (response.status < 500) return true;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  }
-  return false;
+async function listen(server) {
+  const ready = once(server, 'listening');
+  server.listen(0, '127.0.0.1');
+  await ready;
+  servers.push(server);
+  return server.address().port;
 }
 
 async function call(port, route, { method = 'GET', body, headers = {} } = {}) {
@@ -55,6 +37,8 @@ async function call(port, route, { method = 'GET', body, headers = {} } = {}) {
     method,
     headers: { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    // Un servidor colgado no debe bloquear la suite.
+    signal: AbortSignal.timeout(10_000),
   });
   const text = await response.text();
   let json = null;
@@ -67,54 +51,21 @@ async function call(port, route, { method = 'GET', body, headers = {} } = {}) {
 const DECISION = 'Quiero dejar la consultoría en septiembre para montar un estudio de cerámica con mi hermana. Tengo 24.000 € ahorrados y una hipoteca de 640 € al mes. ¿Lo hago ahora o espero a 2028?';
 
 async function main() {
-  const mockPort = 4010;
-  const mainPort = 3111;
-  const limitedPort = 3112;
-  const noKeyPort = 3113;
-
-  start('scripts/mock-provider.mjs', { PORT: String(mockPort) }, 'mock');
-  start(
-    'server/index.mjs',
-    {
-      PORT: String(mainPort),
-      OPENCODE_API_KEY: 'test-key',
-      OPENCODE_BASE_URL: `http://127.0.0.1:${mockPort}`,
-      OPENCODE_MODEL: 'mock-model',
-      RATE_LIMIT_MAX: '100',
-      DAILY_LIMIT: '1000',
-    },
-    'server',
-  );
-  start(
-    'server/index.mjs',
-    {
-      PORT: String(limitedPort),
-      OPENCODE_API_KEY: 'test-key',
-      OPENCODE_BASE_URL: `http://127.0.0.1:${mockPort}`,
-      OPENCODE_MODEL: 'mock-model',
-      RATE_LIMIT_MAX: '2',
-      DAILY_LIMIT: '1000',
-    },
-    'server-limited',
-  );
-  start(
-    'server/index.mjs',
-    {
-      PORT: String(noKeyPort),
-      OPENCODE_API_KEY: '',
-      OPENCODE_BASE_URL: `http://127.0.0.1:${mockPort}`,
-      OPENCODE_MODEL: 'mock-model',
-    },
-    'server-nokey',
-  );
-
-  const ready = await Promise.all([
-    waitFor(`http://127.0.0.1:${mockPort}/__count`),
-    waitFor(`http://127.0.0.1:${mainPort}/api/health`),
-    waitFor(`http://127.0.0.1:${limitedPort}/api/health`),
-    waitFor(`http://127.0.0.1:${noKeyPort}/api/health`),
-  ]);
-  if (ready.includes(false)) throw new Error('No arrancaron todos los procesos');
+  const mockPort = await listen(createMockProvider());
+  const baseUrl = `http://127.0.0.1:${mockPort}`;
+  const config = readConfig({
+    OPENCODE_API_KEY: 'test-key',
+    OPENCODE_BASE_URL: baseUrl,
+    OPENCODE_MODEL: 'mock-model',
+    RATE_LIMIT_MAX: '100',
+    DAILY_LIMIT: '1000',
+  });
+  const mainPort = await listen(createServer(createApp(config)));
+  const limitedPort = await listen(createServer(createApp({
+    ...config,
+    rateLimit: { ...config.rateLimit, max: 2 },
+  })));
+  const noKeyPort = await listen(createServer(createApp({ ...config, apiKey: '' })));
 
   const setMode = (mode) => call(mockPort, '/__mode', { method: 'POST', body: { mode } });
 
@@ -123,7 +74,7 @@ async function main() {
   const health = await call(mainPort, '/api/health');
   check('health responde 200', health.status === 200, String(health.status));
   check('health.ready=true con clave', health.json?.ready === true);
-  check('health no expone la clave ni la URL del proveedor', !JSON.stringify(health.json).includes('test-key') && !JSON.stringify(health.json).includes('4010'));
+  check('health no expone la clave ni la URL del proveedor', !health.text.includes('test-key') && !health.text.includes(baseUrl));
   check('health declara proveedor y modelo', health.json?.provider === 'opencode' && health.json?.model === 'mock-model');
 
   const noKeyHealth = await call(noKeyPort, '/api/health');
@@ -138,7 +89,12 @@ async function main() {
       body: { decision: DECISION, analysisType: type, lens: '' },
     });
     check(`analyze ${type} devuelve 200`, response.status === 200, String(response.status));
-    check(`analyze ${type} trae veredicto y cuerpo`, Boolean(response.json?.result?.verdict));
+    try {
+      const result = normalizeAnalysisResult(response.json?.result, type);
+      check(`analyze ${type} cumple el contrato del cliente`, result.type === type);
+    } catch (error) {
+      check(`analyze ${type} cumple el contrato del cliente`, false, error.message);
+    }
     check(`analyze ${type} reporta modelo`, response.json?.meta?.model === 'mock-model');
   }
 
@@ -194,13 +150,15 @@ async function main() {
   );
 
   await setMode('no-session');
+  const beforeSessionError = await call(mockPort, '/__count');
   const sessionError = await call(mainPort, '/api/analyze', {
     method: 'POST',
     body: { decision: DECISION, analysisType: 'balance' },
   });
   check(
     'un 400 por sesión se explica como PROVIDER_SESSION (sin reintento)',
-    sessionError.status === 502 && sessionError.json?.code === 'PROVIDER_SESSION',
+    sessionError.status === 502 && sessionError.json?.code === 'PROVIDER_SESSION'
+      && (await call(mockPort, '/__count')).json?.hits === beforeSessionError.json.hits + 1,
     `${sessionError.status} ${sessionError.json?.code}`,
   );
   await setMode('ok');
@@ -247,12 +205,14 @@ async function main() {
     ['incomplete', 502, 'INCOMPLETE'],
   ];
 
+  const upstreamResponses = {};
   for (const [mode, expectedStatus, expectedCode] of upstreamCases) {
     await setMode(mode);
     const response = await call(mainPort, '/api/analyze', {
       method: 'POST',
       body: { decision: DECISION, analysisType: 'balance' },
     });
+    upstreamResponses[mode] = response;
     check(
       `upstream ${mode} → ${expectedStatus} ${expectedCode}`,
       response.status === expectedStatus && response.json?.code === expectedCode,
@@ -262,22 +222,20 @@ async function main() {
 
   check(
     'error de modelo gratuito explica que hay que usar uno de pago',
-    (await (async () => {
-      await setMode('403');
-      const response = await call(mainPort, '/api/analyze', {
-        method: 'POST',
-        body: { decision: DECISION, analysisType: 'balance' },
-      });
-      return JSON.stringify(response.json).toLowerCase().includes('pago');
-    })()),
+    JSON.stringify(upstreamResponses['403'].json).toLowerCase().includes('pago'),
   );
 
   await setMode('400-on-json');
+  const beforeFallback = await call(mockPort, '/__count');
   const fallback = await call(mainPort, '/api/analyze', {
     method: 'POST',
     body: { decision: DECISION, analysisType: 'strategy' },
   });
-  check('reintenta sin response_format si el modelo lo rechaza', fallback.status === 200, String(fallback.status));
+  check(
+    'reintenta sin response_format si el modelo lo rechaza',
+    fallback.status === 200 && (await call(mockPort, '/__count')).json?.hits === beforeFallback.json.hits + 2,
+    String(fallback.status),
+  );
 
   await setMode('fenced');
   const fenced = await call(mainPort, '/api/analyze', {
@@ -312,19 +270,21 @@ async function main() {
   /* -------------------------------------------------------------- estático */
 
   if (fs.existsSync(path.join(root, 'dist', 'index.html'))) {
-    const home = await fetch(`http://127.0.0.1:${mainPort}/`);
-    const html = await home.text();
-    check('el front compilado se sirve en /', home.status === 200 && html.includes('The Tiebreaker'), String(home.status));
-    check('una ruta profunda devuelve el index (SPA)', (await fetch(`http://127.0.0.1:${mainPort}/archivo`)).status === 200);
+    const home = await call(mainPort, '/');
+    check('el front compilado se sirve en /', home.status === 200 && home.text.includes('The Tiebreaker'), String(home.status));
+    const deepLink = await call(mainPort, '/archivo');
+    check('una ruta profunda devuelve el index (SPA)', deepLink.status === 200 && deepLink.text === home.text);
   } else {
-    console.log('SKIP  front estático (no hay dist/; ejecuta npm run build)');
+    skipped += 2;
+    console.warn('SKIP  front estático: no hay dist/ (ejecuta npm run build para probarlo)');
   }
 
   const notFound = await call(mainPort, '/api/nope');
   check('API desconocida → 404 JSON', notFound.status === 404 && notFound.json?.code === 'NOT_FOUND');
 
   const failed = results.filter((result) => !result.ok);
-  console.log(`\n${results.length - failed.length}/${results.length} comprobaciones OK`);
+  const skipNote = skipped ? ` (${skipped} saltadas)` : '';
+  console.log(`\n${results.length - failed.length}/${results.length} comprobaciones OK${skipNote}`);
   if (failed.length) process.exitCode = 1;
 }
 
@@ -333,14 +293,9 @@ main()
     console.error('test-api error:', error);
     process.exitCode = 1;
   })
-  .finally(async () => {
-    for (const child of children) {
-      try {
-        child.kill();
-      } catch {}
+  .finally(() => {
+    for (const server of servers) {
+      server.close();
+      server.closeAllConnections();
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    try {
-      fs.rmSync(path.join(os.tmpdir(), 'tiebreaker-test'), { recursive: true, force: true });
-    } catch {}
   });

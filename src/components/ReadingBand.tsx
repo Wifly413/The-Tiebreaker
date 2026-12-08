@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { AnalysisResult } from '../types/analysis';
 import { METHOD_BY_ID, READ_LABELS } from '../constants/methods';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
-import { clamp } from '../utils/shared';
+import { clamp, tiltReading } from '../utils/shared';
 import { Beam } from './Beam';
 
 export interface ReadingBandProps {
@@ -44,15 +44,13 @@ export function ReadingBand({ result, dense = false }: ReadingBandProps) {
     ? { opacity: armed ? 1 : 0, transition: `opacity 280ms ${REVEAL_EASING} 40ms` }
     : undefined;
 
-  const reading = tilt > 0 ? 'a favor' : tilt < 0 ? 'en contra' : 'empate';
-
   return (
     <section aria-label={`Lectura: ${method?.name ?? 'análisis'}`}>
       <div className="grid grid-cols-1 gap-x-12 gap-y-7 lg:grid-cols-12 lg:gap-y-6">
         <div className="lg:col-span-7">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-rule pb-2">
             <p className="label">{method?.name ?? result.type}</p>
-            <p className="label">{reading}</p>
+            <p className="label">{tiltReading(tilt)}</p>
           </div>
 
           <h2

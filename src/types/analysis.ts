@@ -9,7 +9,7 @@
  * (clamp) porque una respuesta del modelo nunca debe poder romper el diseño.
  */
 
-export type AnalysisType = 'balance' | 'head-to-head' | 'strategy';
+export type AnalysisType = AnalysisResult['type'];
 
 /** Certeza de un factor: hecho verificable, inferencia razonable o especulación. */
 export type Certainty = 'alta' | 'media' | 'baja';
@@ -120,7 +120,6 @@ export interface HistoryItem {
   id: string;
   timestamp: number;
   decision: string;
-  analysisType: AnalysisType;
   customInstructions: string;
   result: AnalysisResult;
 }
