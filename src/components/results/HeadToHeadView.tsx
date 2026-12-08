@@ -1,5 +1,6 @@
 import type { HeadToHeadResult } from '../../types/analysis';
 import { WeightTicks } from '../WeightTicks';
+import { headToHeadTotals } from '../../utils/shared';
 
 export interface HeadToHeadViewProps {
   result: HeadToHeadResult;
@@ -15,20 +16,13 @@ export function HeadToHeadView({ result, dense = false }: HeadToHeadViewProps) {
   const criteria = Array.isArray(result.criteria) ? result.criteria : [];
   const scores = Array.isArray(result.scores) ? result.scores : [];
 
-  const scoreOf = (optionIndex: number, criterionIndex: number): number => {
-    const raw = scores[optionIndex]?.[criterionIndex];
-    const value = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
-    return Math.min(10, Math.max(0, Math.round(value)));
-  };
+  // La normalización garantiza una matriz de opciones × criterios en 0-10.
+  const scoreOf = (optionIndex: number, criterionIndex: number): number =>
+    scores[optionIndex]?.[criterionIndex] ?? 0;
 
   const weightSum = criteria.reduce((sum, criterion) => sum + criterion.weight, 0);
   const maxTotal = weightSum * 10;
-  const totals = options.map((_, optionIndex) =>
-    criteria.reduce(
-      (sum, criterion, criterionIndex) => sum + scoreOf(optionIndex, criterionIndex) * criterion.weight,
-      0,
-    ),
-  );
+  const totals = headToHeadTotals(result);
 
   const bestTotal = totals.length > 0 ? Math.max(...totals) : 0;
   const isTie = totals.filter((total) => total === bestTotal).length > 1;

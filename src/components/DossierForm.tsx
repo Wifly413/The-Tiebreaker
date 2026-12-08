@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Loader2, Plus, Minus } from 'lucide-react';
 import type { AnalysisType } from '../types/analysis';
 import type { ServiceState } from '../hooks/useServiceStatus';
@@ -44,7 +44,6 @@ export function DossierForm({
 }: DossierFormProps) {
   const charCount = decision.length;
   const isOverLimit = charCount > MAX_CHARS;
-  const canSubmit = decision.trim().length > 0 && !loading && !isOverLimit;
   const serviceReady = serviceState === 'ready';
   const selectedMethod = METHODS.find((method) => method.id === analysisType) ?? METHODS[0];
 
@@ -56,24 +55,8 @@ export function DossierForm({
         ? 'No se pudo contactar con el servicio de análisis. El caso de ejemplo trae una lectura completa.'
         : 'El servidor no tiene clave del proveedor. Esta versión no genera lecturas nuevas; el ejemplo trae una completa.';
 
+  // El alto lo resuelve field-sizing: content (ver index.css); solo hace falta la referencia para enfocar.
   const decisionRef = useRef<HTMLTextAreaElement>(null);
-  const lensRef = useRef<HTMLTextAreaElement>(null);
-
-  // El alto se recalcula también cuando el texto cambia por código (caso de
-  // ejemplo): `onInput` solo cubre lo que teclea la persona.
-  useEffect(() => {
-    const el = decisionRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(el.scrollHeight, 148)}px`;
-  }, [decision]);
-
-  useEffect(() => {
-    const el = lensRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(el.scrollHeight, 72)}px`;
-  }, [customInstructions, showLens]);
 
   return (
     <section aria-labelledby="pregunta" className="flex flex-col">
@@ -93,7 +76,10 @@ export function DossierForm({
         className="mt-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSubmit) onSubmit();
+          if (loading) return;
+          // Se valida al enviar: el error llega por `error` y el foco vuelve al dilema.
+          if (!decision.trim()) decisionRef.current?.focus();
+          onSubmit();
         }}
       >
         <label htmlFor="decision" className="sr-only">
@@ -104,27 +90,28 @@ export function DossierForm({
           ref={decisionRef}
           value={decision}
           onChange={(event) => onDecisionChange(event.target.value)}
-          onInput={(event) => {
-            const el = event.currentTarget;
-            el.style.height = 'auto';
-            el.style.height = `${Math.max(el.scrollHeight, 148)}px`;
-          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
               event.preventDefault();
-              if (canSubmit) onSubmit();
+              event.currentTarget.form?.requestSubmit();
             }
           }}
           placeholder="Ejemplo: me ofrecen un puesto en Ámsterdam con un 22 % más de sueldo, pero mi pareja acaba de empezar un trabajo en Valencia que no puede dejar."
-          className="field min-h-[148px] overflow-hidden"
-          aria-describedby="decision-ayuda"
+          className="field min-h-[148px]"
+          aria-invalid={isOverLimit || (Boolean(error) && !decision.trim()) || undefined}
+          aria-describedby={
+            error ? 'decision-ayuda decision-contador error-caso' : 'decision-ayuda decision-contador'
+          }
           maxLength={MAX_CHARS + 200}
         />
         <div className="mt-2 flex items-baseline justify-between gap-4">
           <span id="decision-ayuda" className="label">
             Opciones, cifras, plazos. Ctrl + Intro para enviar.
           </span>
-          <span className={`label num shrink-0 whitespace-nowrap ${isOverLimit ? 'text-signal' : ''}`}>
+          <span
+            id="decision-contador"
+            className={`label num shrink-0 whitespace-nowrap ${isOverLimit ? 'text-signal' : ''}`}
+          >
             {charCount.toLocaleString('es-ES')} / {MAX_CHARS.toLocaleString('es-ES')}
           </span>
         </div>
@@ -159,7 +146,7 @@ export function DossierForm({
             type="button"
             onClick={onToggleLens}
             aria-expanded={showLens}
-            aria-controls="lente"
+            aria-controls={showLens ? 'lente' : undefined}
             className="tap-area flex items-center gap-2 text-[0.8125rem] text-ink-2 transition-colors duration-150 hover:text-ink"
           >
             <span>{showLens ? 'Quitar la lente' : 'Añadir una lente'}</span>
@@ -173,11 +160,10 @@ export function DossierForm({
               </label>
               <textarea
                 id="lente-texto"
-                ref={lensRef}
                 value={customInstructions}
                 onChange={(event) => onCustomInstructionsChange(event.target.value)}
                 placeholder="Ejemplo: analiza como asesor financiero estricto y prioriza el coste real a tres años."
-                className="field mt-2 min-h-[72px] overflow-hidden text-[0.9375rem]"
+                className="field mt-2 min-h-[72px] text-base"
               />
               <p className="mt-1.5 label">
                 Se añade a las reglas del método; no las sustituye.
@@ -191,7 +177,7 @@ export function DossierForm({
             <button
               type="submit"
               className="btn btn-primary w-full shrink-0 whitespace-nowrap sm:w-auto"
-              disabled={!canSubmit}
+              aria-disabled={loading || undefined}
             >
               {loading ? (
                 <>
@@ -227,6 +213,7 @@ export function DossierForm({
 
         {error && (
           <p
+            id="error-caso"
             role="alert"
             className="mt-5 border border-signal/40 bg-signal-soft px-4 py-3 text-[0.875rem] leading-[1.5] text-ink"
           >

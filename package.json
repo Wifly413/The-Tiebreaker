@@ -14,8 +14,11 @@
     "start": "node server/index.mjs",
     "preview": "npm run build && npm start",
     "lint": "tsc --noEmit",
-    "test:api": "node scripts/test-api.mjs",
-    "mock:provider": "node scripts/mock-provider.mjs"
+    "check": "npm run lint && npm run build && npm test",
+    "test:api": "node --import tsx scripts/test-api.mjs",
+    "mock:provider": "node scripts/mock-provider.mjs",
+    "test:unit": "node --import tsx --test --test-reporter=spec tests/*.test.ts",
+    "test": "npm run test:unit && npm run test:api"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
@@ -31,7 +34,7 @@
     "@types/react-dom": "^19.3.0",
     "concurrently": "^9.2.1",
     "tailwindcss": "^4.1.14",
-    "tsx": "^4.21.0",
+    "tsx": "^4.23.15",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }

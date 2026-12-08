@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Trash2, Undo2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Trash2, Undo2, X } from 'lucide-react';
 import type { HistoryItem } from '../types/analysis';
 import { methodName } from '../constants/methods';
-import { longDate } from '../utils/shared';
+import { longDate, shortDate } from '../utils/shared';
 import { AnalysisView } from './AnalysisView';
 import { CopyButton } from './CopyButton';
 import { formatResultForClipboard } from '../utils/formatClipboard';
-
-const shortDate = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
 interface ArchiveListProps {
   history: HistoryItem[];
@@ -19,24 +17,24 @@ interface ArchiveListProps {
 export function ArchiveList({ history, onDelete, onRestore, onStartNew }: ArchiveListProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [lastDeleted, setLastDeleted] = useState<{ item: HistoryItem; index: number } | null>(null);
-  const undoTimer = useRef<number | undefined>(undefined);
+  const undoRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (openId && !history.some((item) => item.id === openId)) setOpenId(null);
   }, [history, openId]);
 
-  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+  // El botón de borrar acaba de desaparecer: el foco pasa a «Deshacer».
+  useEffect(() => {
+    if (lastDeleted) undoRef.current?.focus({ preventScroll: true });
+  }, [lastDeleted]);
 
   const handleDelete = (item: HistoryItem, index: number) => {
     onDelete(item.id);
     setLastDeleted({ item, index });
-    window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(() => setLastDeleted(null), 8000);
   };
 
   const handleUndo = () => {
     if (!lastDeleted) return;
-    window.clearTimeout(undoTimer.current);
     onRestore(lastDeleted.item, lastDeleted.index);
     setLastDeleted(null);
   };
@@ -66,12 +64,13 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
       </p>
       {history.map((item, index) => {
         const open = openId === item.id;
+        const panelId = `lectura-${item.id}`;
         const tilt = Math.round(item.result.tilt);
         const date = new Date(item.timestamp);
         return (
           <article key={item.id} className="border-b border-rule">
-            <div className="group flex items-start gap-3 py-4 sm:gap-5 sm:py-5">
-              <span className="mono hidden w-5 shrink-0 pt-1 text-[0.75rem] text-ink-3 sm:block">
+            <div className="flex items-start gap-3 py-4 sm:gap-5 sm:py-5">
+              <span className="mono hidden w-5 shrink-0 pt-1 text-[0.75rem] text-ink-2 sm:block">
                 {String(index + 1).padStart(2, '0')}
               </span>
 
@@ -79,20 +78,26 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
                 type="button"
                 onClick={() => setOpenId(open ? null : item.id)}
                 aria-expanded={open}
-                className="flex-1 text-left"
+                aria-controls={open ? panelId : undefined}
+                className="flex min-w-0 flex-1 items-start gap-3 text-left"
               >
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="label text-ink">{methodName(item.analysisType)}</span>
-                  <time className="label" dateTime={date.toISOString()}>
-                    {shortDate.format(date)}
-                  </time>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="label text-ink">{methodName(item.result.type)}</span>
+                    <time className="label" dateTime={date.toISOString()}>
+                      {shortDate.format(date)}
+                    </time>
+                  </span>
+                  <span
+                    className={`mt-1.5 block max-w-[78ch] text-[1rem] leading-snug text-ink ${
+                      open ? '' : 'line-clamp-2'
+                    }`}
+                  >
+                    {item.decision}
+                  </span>
                 </span>
-                <span
-                  className={`mt-1.5 block max-w-[78ch] text-[1rem] leading-snug text-ink ${
-                    open ? '' : 'line-clamp-2'
-                  }`}
-                >
-                  {item.decision}
+                <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center text-ink-2">
+                  {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 </span>
               </button>
 
@@ -106,30 +111,17 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
                 <button
                   type="button"
                   onClick={() => handleDelete(item, index)}
-                  className="flex h-8 w-8 items-center justify-center rounded-[2px] text-ink-2 opacity-100 transition-opacity duration-150 hover:bg-paper-3 hover:text-signal sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-[2px] text-ink-2 transition-colors duration-150 hover:bg-paper-3 hover:text-signal"
                   aria-label={`Eliminar la lectura «${item.decision}»`}
                   title="Eliminar"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(open ? null : item.id)}
-                  className="flex h-8 w-8 items-center justify-center rounded-[2px] text-ink-2 transition-colors duration-150 hover:bg-paper-3 hover:text-ink"
-                  aria-label={open ? 'Cerrar la lectura' : 'Abrir la lectura'}
-                  aria-expanded={open}
-                >
-                  {open ? (
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
               </div>
             </div>
 
             {open && (
-              <div className="pb-10 sm:pl-10">
+              <div id={panelId} className="pb-10 sm:pl-10">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
                   <p className="label">{longDate.format(date)}</p>
                   <CopyButton textToCopy={formatResultForClipboard(item.decision, item.result)} />
@@ -141,22 +133,33 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
         );
       })}
 
+      {/* Región viva estable: existe desde el primer render; solo cambia su texto. */}
+      <p role="status" className="sr-only">
+        {lastDeleted ? 'Lectura eliminada.' : ''}
+      </p>
+
       {lastDeleted && (
-        <div
-          role="status"
-          className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 border border-ink bg-paper-2 px-4 py-2.5 shadow-none"
-        >
-          <p className="max-w-[38ch] truncate text-[0.8125rem] text-ink-2">
-            Lectura eliminada: <span className="text-ink">{lastDeleted.item.decision}</span>
-          </p>
-          <button
-            type="button"
-            onClick={handleUndo}
-            className="tap-area flex shrink-0 items-center gap-1.5 border-b border-ink-3 pb-0.5 text-[0.8125rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
-          >
-            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Deshacer
-          </button>
+        <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+          <div className="flex items-center gap-4 border border-ink bg-paper-2 px-4 py-2.5">
+            <p className="text-[0.8125rem] text-ink">Lectura eliminada.</p>
+            <button
+              ref={undoRef}
+              type="button"
+              onClick={handleUndo}
+              className="tap-area flex shrink-0 items-center gap-1.5 border-b border-ink-3 pb-0.5 text-[0.8125rem] text-ink transition-colors duration-150 hover:border-signal hover:text-signal"
+            >
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Deshacer
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastDeleted(null)}
+              aria-label="Cerrar el aviso"
+              className="flex h-8 w-8 shrink-0 items-center justify-center text-ink-2 transition-colors duration-150 hover:text-ink"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
     </div>

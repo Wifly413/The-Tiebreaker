@@ -65,22 +65,17 @@ export default function App() {
     if (!result || !shouldScroll.current) return;
     shouldScroll.current = false;
     scrollToReading();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
 
+  // El diálogo nativo gestiona foco, Escape y el fondo inerte; aquí solo se abre o cierra.
+  const confirmRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!showConfirmClear) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowConfirmClear(false);
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-    };
+    const dialog = confirmRef.current;
+    if (!dialog) return;
+    if (showConfirmClear && !dialog.open) dialog.showModal();
+    if (!showConfirmClear && dialog.open) dialog.close();
   }, [showConfirmClear]);
+
 
   const handleSubmit = async () => {
     shouldScroll.current = true;
@@ -95,7 +90,6 @@ export default function App() {
       id: createId(),
       timestamp: Date.now(),
       decision: decision.trim(),
-      analysisType,
       customInstructions: customInstructions.trim(),
       result: finalResult,
     });
@@ -239,7 +233,7 @@ export default function App() {
                     onClick={() => setShowConfirmClear(true)}
                     className="btn btn-quiet-danger"
                   >
-                    <span>Vaciar archivo</span>
+                    <span>Vaciar el archivo</span>
                   </button>
                 </div>
               )}
@@ -267,50 +261,44 @@ export default function App() {
         </div>
       </footer>
 
-      {showConfirmClear && (
-        <div
-          className="dialog-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="presentation"
-          onClick={() => setShowConfirmClear(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="vaciar-titulo"
-            aria-describedby="vaciar-detalle"
-            className="dialog-panel w-full max-w-md border border-ink bg-paper-2 p-6 sm:p-8"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 id="vaciar-titulo" className="text-[1.375rem] font-semibold leading-tight">
-              ¿Vaciar el archivo?
-            </h2>
-            <p id="vaciar-detalle" className="mt-3 text-[0.9375rem] leading-[1.55] text-ink-2">
-              Se eliminarán las {history.length} lecturas guardadas en este navegador. No se puede
-              deshacer.
-            </p>
-            <div className="mt-8 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowConfirmClear(false)}
-                className="btn btn-quiet"
-                autoFocus
-              >
-                <span>Cancelar</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearAll();
-                  setShowConfirmClear(false);
-                }}
-                className="btn btn-danger"
-              >
-                <span>Vaciar el archivo</span>
-              </button>
-            </div>
+      {/* Siempre montado: el ref lo abre con showModal() (foco, Escape y fondo inerte nativos). */}
+      <dialog
+        ref={confirmRef}
+        aria-labelledby="vaciar-titulo"
+        aria-describedby="vaciar-detalle"
+        closedby="any"
+        onClose={() => setShowConfirmClear(false)}
+        onClick={(event) => {
+          // El contenido ocupa todo el cuadro: un clic que apunta al propio <dialog> es del fondo.
+          if (event.target === event.currentTarget) setShowConfirmClear(false);
+        }}
+        className="dialog-panel m-auto w-[calc(100%-2rem)] max-w-md border border-ink bg-paper-2 p-0 text-ink"
+      >
+        <div className="p-6 sm:p-8">
+          <h1 id="vaciar-titulo" className="text-[1.375rem] font-semibold leading-tight">
+            ¿Vaciar el archivo?
+          </h1>
+          <p id="vaciar-detalle" className="mt-3 text-[0.9375rem] leading-[1.55] text-ink-2">
+            Se eliminarán las {history.length} lecturas guardadas en este navegador. No se puede
+            deshacer.
+          </p>
+          <div className="mt-8 flex justify-end gap-2">
+            <button type="button" onClick={() => setShowConfirmClear(false)} className="btn btn-quiet">
+              <span>Cancelar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearAll();
+                setShowConfirmClear(false);
+              }}
+              className="btn btn-danger"
+            >
+              <span>Vaciar el archivo</span>
+            </button>
           </div>
         </div>
-      )}
+      </dialog>
     </div>
   );
 }

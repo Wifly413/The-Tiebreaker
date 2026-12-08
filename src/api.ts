@@ -4,18 +4,13 @@
  */
 
 import type { AnalysisType } from './types/analysis';
+import { createId } from './utils/shared';
 
 export interface ServiceStatus {
   ready: boolean;
   provider: string;
   model: string;
   version?: string;
-}
-
-export interface AnalysisMeta {
-  model: string;
-  ms: number;
-  cost: number | null;
 }
 
 export class AnalysisRequestError extends Error {
@@ -45,16 +40,7 @@ const MESSAGES_BY_STATUS: Record<number, string> = {
  * para enrutar y cachear el prompt. El servidor la reenvía al proveedor; si el
  * navegador no la manda, él deriva una por IP.
  */
-let sessionToken: string | null = null;
-function getSessionToken(): string {
-  if (!sessionToken) {
-    sessionToken =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  }
-  return sessionToken;
-}
+const SESSION_ID = createId();
 
 function friendlyMessage(status: number): string {
   return MESSAGES_BY_STATUS[status] ?? 'No se pudo completar el análisis. Vuelve a intentarlo.';
@@ -93,7 +79,7 @@ export async function requestAnalysis(
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        'X-Tiebreaker-Session': getSessionToken(),
+        'X-Tiebreaker-Session': SESSION_ID,
       },
       body: JSON.stringify({
         decision: input.decision,

@@ -1,4 +1,5 @@
 import { methodName } from '../constants/methods';
+import { headToHeadTotals, tiltReading } from './shared';
 import type {
   AnalysisEnvelope,
   AnalysisResult,
@@ -27,12 +28,6 @@ function oneLine(value: string): string {
 /** Celda de tabla Markdown: el pipe partiría la columna. */
 function escapeCell(value: string): string {
   return oneLine(value).replace(/\|/g, '\\|');
-}
-
-function tiltReading(tilt: number): string {
-  if (tilt > 0) return 'a favor';
-  if (tilt < 0) return 'en contra';
-  return 'empate';
 }
 
 function formatTilt(tilt: number): string {
@@ -94,18 +89,7 @@ function buildHeadToHeadBody(result: HeadToHeadResult): string[] {
   });
   lines.push('');
 
-  const scoreOf = (optionIndex: number, criterionIndex: number): number => {
-    const row = result.scores[optionIndex];
-    const rawScore = row ? row[criterionIndex] : undefined;
-    return typeof rawScore === 'number' && Number.isFinite(rawScore) ? rawScore : 0;
-  };
-
-  const totals = result.options.map((_, optionIndex) =>
-    result.criteria.reduce(
-      (sum, criterion, criterionIndex) => sum + scoreOf(optionIndex, criterionIndex) * criterion.weight,
-      0,
-    ),
-  );
+  const totals = headToHeadTotals(result);
 
   lines.push('## Matriz de puntuaciones', '');
   lines.push(`| Criterio | Peso | ${result.options.map((option) => escapeCell(option.name)).join(' | ')} |`);
@@ -113,7 +97,7 @@ function buildHeadToHeadBody(result: HeadToHeadResult): string[] {
 
   result.criteria.forEach((criterion, criterionIndex) => {
     const cells = result.options.map((_, optionIndex) =>
-      formatNumber(scoreOf(optionIndex, criterionIndex)),
+      formatNumber(result.scores[optionIndex][criterionIndex]),
     );
     lines.push(`| ${escapeCell(criterion.name)} | ${criterion.weight} | ${cells.join(' | ')} |`);
   });

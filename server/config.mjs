@@ -7,6 +7,15 @@
  *   Authorization: Bearer <OPENCODE_API_KEY>
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Versión única del paquete: la leen el servidor, el health y el User-Agent del proveedor. */
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const APP_VERSION =
+  JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.0.0';
+
 const DEFAULTS = {
   baseUrl: 'https://opencode.ai/inference/openai/v1',
   model: 'deepseek-v4.1-flash',

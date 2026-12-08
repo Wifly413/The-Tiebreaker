@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readConfig, isProviderConfigured } from './config.mjs';
+import { readConfig, isProviderConfigured, APP_VERSION } from './config.mjs';
 import { createLimiter } from './rateLimit.mjs';
 import { createCompletion, UpstreamError } from './provider.mjs';
 import {
@@ -20,9 +20,6 @@ import {
 } from './analysis.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const packageJson = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
-
-export const APP_VERSION = packageJson.version || '0.0.0';
 
 /**
  * Sesión que se reenvía al proveedor en `x-opencode-session` (la exige OpenCode

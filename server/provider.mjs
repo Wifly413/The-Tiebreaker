@@ -2,20 +2,15 @@
  * Cliente del proveedor: OpenCode Console (API compatible con OpenAI Chat
  * Completions). Sin SDK: una llamada `fetch` y un contrato JSON explícito.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { APP_VERSION } from './config.mjs';
 
 /**
  * OpenCode Go exige que el cliente se identifique con su propio User-Agent
  * (no uno genérico de librería) y envíe un `x-opencode-session` estable por
  * conversación; sin la cabecera devuelve 400 "cannot be routed efficiently".
  */
-const packageJson = JSON.parse(
-  fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'),
-);
-const USER_AGENT = `the-tiebreaker/${packageJson.version || '0.0.0'} (+https://github.com/Wifly413/The-Tiebreaker)`;
+const USER_AGENT = `the-tiebreaker/${APP_VERSION} (+https://github.com/Wifly413/The-Tiebreaker)`;
 
 export class UpstreamError extends Error {
   constructor(message, { code = 'PROVIDER_ERROR', status = 502, retryAfter = null, cause } = {}) {

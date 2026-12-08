@@ -7,16 +7,13 @@
  *   PORT=4020 node scripts/mock-provider.mjs
  *
  * Control desde el test:
- *   POST /__mode { "mode": "ok" | "401" | "403" | "429" | "500" | "garbage" | "incomplete" | "400-on-json" }
+ *   POST /__mode { "mode": "ok" | "401" | "402" | "403" | "429" | "500" | "garbage"
+ *                 | "incomplete" | "fenced" | "400-on-json" | "no-session" }
  *   GET  /__count   → { hits }
+ *   GET  /__headers → { userAgent, session } de la última petición
  */
 import http from 'node:http';
-
-const PORT = Number(process.env.PORT || 4010);
-let mode = 'ok';
-let hits = 0;
-/** Últimas cabeceras vistas: los tests comprueban User-Agent y x-opencode-session. */
-let lastHeaders = {};
+import { pathToFileURL } from 'node:url';
 
 const ENVELOPE = {
   verdict: 'Cierra el local en junio y deja la consultoría en septiembre: el colchón cubre once meses.',
@@ -93,97 +90,107 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
-const server = http.createServer((req, res) => {
-  let raw = '';
-  req.on('data', (chunk) => {
-    raw += chunk;
-  });
-  req.on('end', () => {
-    if (req.method === 'POST' && req.url === '/__mode') {
-      try {
-        mode = JSON.parse(raw || '{}').mode || 'ok';
-      } catch {
-        mode = 'ok';
+export function createMockProvider() {
+  let mode = 'ok';
+  let hits = 0;
+  /** Últimas cabeceras vistas: los tests comprueban User-Agent y x-opencode-session. */
+  let lastHeaders = {};
+
+  return http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+    });
+    req.on('end', () => {
+      if (req.method === 'POST' && req.url === '/__mode') {
+        try {
+          mode = JSON.parse(raw || '{}').mode || 'ok';
+        } catch {
+          mode = 'ok';
+        }
+        return sendJson(res, 200, { mode });
       }
-      return sendJson(res, 200, { mode });
-    }
-    if (req.url === '/__count') {
-      return sendJson(res, 200, { hits, mode });
-    }
-    if (req.url === '/__headers') {
-      return sendJson(res, 200, lastHeaders);
-    }
-    if (req.method !== 'POST' || !req.url.startsWith('/chat/completions')) {
-      return sendJson(res, 404, { error: { message: 'Ruta no encontrada' } });
-    }
+      if (req.url === '/__count') {
+        return sendJson(res, 200, { hits, mode });
+      }
+      if (req.url === '/__headers') {
+        return sendJson(res, 200, lastHeaders);
+      }
+      if (req.method !== 'POST' || !req.url.startsWith('/chat/completions')) {
+        return sendJson(res, 404, { error: { message: 'Ruta no encontrada' } });
+      }
 
-    hits += 1;
-    lastHeaders = {
-      userAgent: req.headers['user-agent'] || null,
-      session: req.headers['x-opencode-session'] || null,
-    };
-    let body = {};
-    try {
-      body = JSON.parse(raw || '{}');
-    } catch {
-      return sendJson(res, 400, { error: { message: 'JSON inválido' } });
-    }
+      hits += 1;
+      lastHeaders = {
+        userAgent: req.headers['user-agent'] || null,
+        session: req.headers['x-opencode-session'] || null,
+      };
+      let body = {};
+      try {
+        body = JSON.parse(raw || '{}');
+      } catch {
+        return sendJson(res, 400, { error: { message: 'JSON inválido' } });
+      }
 
-    if (!req.headers.authorization?.startsWith('Bearer ')) {
-      return sendJson(res, 401, { error: { message: 'Missing bearer token' } });
-    }
+      if (!req.headers.authorization?.startsWith('Bearer ')) {
+        return sendJson(res, 401, { error: { message: 'Missing bearer token' } });
+      }
 
-    // OpenCode Go rechaza con 400 si falta la cabecera de sesión: el mock la
-    // exige también para que los tests fallen si el servidor deja de enviarla.
-    if (mode !== 'no-session' && !req.headers['x-opencode-session']) {
-      return sendJson(res, 400, {
-        error: { message: 'Request is missing x-opencode-session and cannot be routed efficiently.' },
-      });
-    }
-    if (mode !== 'no-session' && !/the-tiebreaker/i.test(req.headers['user-agent'] || '')) {
-      return sendJson(res, 400, {
-        error: { message: 'Request must identify itself with a product User-Agent.' },
-      });
-    }
-    if (mode === 'no-session') {
-      return sendJson(res, 400, {
-        error: { message: 'Request is missing x-opencode-session and cannot be routed efficiently.' },
-      });
-    }
+      // OpenCode Go rechaza con 400 si falta la cabecera de sesión: el mock la
+      // exige también para que los tests fallen si el servidor deja de enviarla.
+      if (mode !== 'no-session' && !req.headers['x-opencode-session']) {
+        return sendJson(res, 400, {
+          error: { message: 'Request is missing x-opencode-session and cannot be routed efficiently.' },
+        });
+      }
+      if (mode !== 'no-session' && !/the-tiebreaker/i.test(req.headers['user-agent'] || '')) {
+        return sendJson(res, 400, {
+          error: { message: 'Request must identify itself with a product User-Agent.' },
+        });
+      }
+      if (mode === 'no-session') {
+        return sendJson(res, 400, {
+          error: { message: 'Request is missing x-opencode-session and cannot be routed efficiently.' },
+        });
+      }
 
-    if (mode === '400-on-json' && body.response_format) {
-      return sendJson(res, 400, { error: { message: 'response_format is not supported by this model' } });
-    }
+      if (mode === '400-on-json' && body.response_format) {
+        return sendJson(res, 400, { error: { message: 'response_format is not supported by this model' } });
+      }
 
-    if (mode === '401') return sendJson(res, 401, { error: { message: 'invalid api key' } });
-    if (mode === '402') return sendJson(res, 402, { error: { message: 'Insufficient account funds' } });
-    if (mode === '403') return sendJson(res, 403, { error: { message: 'free models are only available from within OpenCode' } });
-    if (mode === '429') {
-      res.setHeader('Retry-After', '42');
-      return sendJson(res, 429, { error: { message: 'rate limit exceeded' } });
-    }
-    if (mode === '500') return sendJson(res, 500, { error: { message: 'upstream exploded' } });
+      if (mode === '401') return sendJson(res, 401, { error: { message: 'invalid api key' } });
+      if (mode === '402') return sendJson(res, 402, { error: { message: 'Insufficient account funds' } });
+      if (mode === '403') return sendJson(res, 403, { error: { message: 'free models are only available from within OpenCode' } });
+      if (mode === '429') {
+        res.setHeader('Retry-After', '42');
+        return sendJson(res, 429, { error: { message: 'rate limit exceeded' } });
+      }
+      if (mode === '500') return sendJson(res, 500, { error: { message: 'upstream exploded' } });
 
-    const systemPrompt = body.messages?.find((message) => message.role === 'system')?.content || '';
-    const type = detectType(systemPrompt);
-    if (!type) return sendJson(res, 400, { error: { message: 'método no detectado en el prompt' } });
+      const systemPrompt = body.messages?.find((message) => message.role === 'system')?.content || '';
+      const type = detectType(systemPrompt);
+      if (!type) return sendJson(res, 400, { error: { message: 'método no detectado en el prompt' } });
 
-    let content = JSON.stringify(FIXTURES[type]);
-    if (mode === 'garbage') content = 'Lo siento, no puedo ayudar con eso.';
-    if (mode === 'incomplete') content = JSON.stringify({ verdict: 'Falta casi todo.' });
-    if (mode === 'fenced') content = '```json\n' + content + '\n```';
+      let content = JSON.stringify(FIXTURES[type]);
+      if (mode === 'garbage') content = 'Lo siento, no puedo ayudar con eso.';
+      if (mode === 'incomplete') content = JSON.stringify({ verdict: 'Falta casi todo.' });
+      if (mode === 'fenced') content = '```json\n' + content + '\n```';
 
-    const payload = {
-      id: 'chatcmpl-mock',
-      object: 'chat.completion',
-      model: body.model || 'mock-model',
-      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 1200, completion_tokens: 300, cost: 0.00042 },
-    };
-    return sendJson(res, 200, payload);
+      const payload = {
+        id: 'chatcmpl-mock',
+        object: 'chat.completion',
+        model: body.model || 'mock-model',
+        choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 1200, completion_tokens: 300, cost: 0.00042 },
+      };
+      return sendJson(res, 200, payload);
+    });
   });
-});
+}
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[mock-provider] http://127.0.0.1:${PORT}`);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env.PORT || 4010);
+  createMockProvider().listen(port, '127.0.0.1', () => {
+    console.log(`[mock-provider] http://127.0.0.1:${port}`);
+  });
+}

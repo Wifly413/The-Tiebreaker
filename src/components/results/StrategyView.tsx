@@ -30,7 +30,7 @@ function PriorityMark({ value }: { value: number }) {
       ? 'border-ink text-ink'
       : value === 2
         ? 'border-rule-strong text-ink-2'
-        : 'border-rule text-ink-3';
+        : 'border-rule text-ink-2';
 
   return (
     <span
@@ -81,7 +81,7 @@ export function StrategyView({ result, dense = false }: StrategyViewProps) {
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <h4 className="label text-ink">{quadrant.label}</h4>
-                  <span className="num text-[0.75rem] leading-none text-ink-3">
+                  <span className="num text-[0.75rem] leading-none text-ink-2">
                     {quadrant.letter}
                   </span>
                 </div>
@@ -133,7 +133,7 @@ export function StrategyView({ result, dense = false }: StrategyViewProps) {
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="flex items-center gap-2">
                     <span className="label text-ink">{move.kind}</span>
-                    <span className="label text-ink-3">{MOVE_PAIR[move.kind]}</span>
+                    <span className="label text-ink-2">{MOVE_PAIR[move.kind]}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="label">prioridad</span>
