@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { AnalysisResult } from '../types/analysis';
 import type { MethodSpec } from '../constants/methods';
 import { Beam } from './Beam';
@@ -8,7 +9,7 @@ interface ReadoutRailProps {
   onJumpToResult: () => void;
 }
 
-export function ReadoutRail({ method, latest, onJumpToResult }: ReadoutRailProps) {
+export const ReadoutRail = memo(function ReadoutRail({ method, latest, onJumpToResult }: ReadoutRailProps) {
   return (
     <aside aria-label="Lectura" className="lg:sticky lg:top-24">
       <div className="flex items-baseline justify-between border-b border-rule pb-2">
@@ -46,4 +47,4 @@ export function ReadoutRail({ method, latest, onJumpToResult }: ReadoutRailProps
       </div>
     </aside>
   );
-}
+});

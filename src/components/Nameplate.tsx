@@ -1,4 +1,5 @@
-import { Moon, Sun } from 'lucide-react';
+import { memo } from 'react';
+import { Moon, Sun } from './Icons';
 
 export function BeamMark({ className = '' }: { className?: string }) {
   return (
@@ -24,7 +25,13 @@ interface NameplateProps {
   onToggleTheme: () => void;
 }
 
-export function Nameplate({ view, onViewChange, historyCount, isDark, onToggleTheme }: NameplateProps) {
+export const Nameplate = memo(function Nameplate({
+  view,
+  onViewChange,
+  historyCount,
+  isDark,
+  onToggleTheme,
+}: NameplateProps) {
   const tab = (id: AppView, label: string, count?: number) => {
     const active = view === id;
     return (
@@ -78,4 +85,4 @@ export function Nameplate({ view, onViewChange, historyCount, isDark, onToggleTh
       </div>
     </header>
   );
-}
+});

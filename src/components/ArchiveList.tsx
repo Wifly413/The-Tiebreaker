@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Trash2, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Trash2, Undo2, X } from './Icons';
 import type { HistoryItem } from '../types/analysis';
 import { methodName } from '../constants/methods';
 import { longDate, shortDate } from '../utils/shared';
 import { AnalysisView } from './AnalysisView';
 import { CopyButton } from './CopyButton';
-import { formatResultForClipboard } from '../utils/formatClipboard';
 
 interface ArchiveListProps {
   history: HistoryItem[];
@@ -124,7 +123,12 @@ export function ArchiveList({ history, onDelete, onRestore, onStartNew }: Archiv
               <div id={panelId} className="pb-10 sm:pl-10">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
                   <p className="label">{longDate.format(date)}</p>
-                  <CopyButton textToCopy={formatResultForClipboard(item.decision, item.result)} />
+                  <CopyButton
+                    getText={async () => {
+                      const { formatResultForClipboard } = await import('../utils/formatClipboard');
+                      return formatResultForClipboard(item.decision, item.result);
+                    }}
+                  />
                 </div>
                 <AnalysisView result={item.result} dense />
               </div>

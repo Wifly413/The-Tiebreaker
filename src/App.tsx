@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { AnalysisType } from './types/analysis';
 import { METHODS } from './constants/methods';
-import { DEMO_CASES } from './data/demoCases';
 import { useHistory } from './hooks/useHistory';
 import { useAnalysis } from './hooks/useAnalysis';
 import { useDarkMode } from './hooks/useDarkMode';
@@ -11,11 +10,15 @@ import { createId, longDate } from './utils/shared';
 import { Nameplate, type AppView } from './components/Nameplate';
 import { DossierForm } from './components/DossierForm';
 import { ReadoutRail } from './components/ReadoutRail';
-import { ArchiveList } from './components/ArchiveList';
-import { AnalysisView } from './components/AnalysisView';
 import { CaseStrip } from './components/CaseStrip';
 import { CopyButton } from './components/CopyButton';
-import { formatResultForClipboard } from './utils/formatClipboard';
+
+const ArchiveList = lazy(() =>
+  import('./components/ArchiveList').then((module) => ({ default: module.ArchiveList })),
+);
+const AnalysisView = lazy(() =>
+  import('./components/AnalysisView').then((module) => ({ default: module.AnalysisView })),
+);
 
 const LOADING_MESSAGES = ['Leyendo el caso', 'Pesando los factores', 'Redactando el veredicto'];
 
@@ -52,20 +55,20 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [loading]);
 
-  const scrollToReading = () => {
+  const scrollToReading = useCallback(() => {
     const node = resultRef.current;
     if (!node) return;
     window.scrollTo({
       top: Math.max(node.offsetTop - 88, 0),
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     });
-  };
+  }, []);
 
   useEffect(() => {
     if (!result || !shouldScroll.current) return;
     shouldScroll.current = false;
     scrollToReading();
-  }, [result]);
+  }, [result, scrollToReading]);
 
   // El diálogo nativo gestiona foco, Escape y el fondo inerte; aquí solo se abre o cierra.
   const confirmRef = useRef<HTMLDialogElement>(null);
@@ -75,7 +78,6 @@ export default function App() {
     if (showConfirmClear && !dialog.open) dialog.showModal();
     if (!showConfirmClear && dialog.open) dialog.close();
   }, [showConfirmClear]);
-
 
   const handleSubmit = async () => {
     shouldScroll.current = true;
@@ -95,7 +97,8 @@ export default function App() {
     });
   };
 
-  const handleLoadDemo = () => {
+  const handleLoadDemo = async () => {
+    const { DEMO_CASES } = await import('./data/demoCases');
     const demo = DEMO_CASES[analysisType];
     if (!demo) return;
     setDecision(demo.decision);
@@ -105,13 +108,27 @@ export default function App() {
     loadDemo(demo.result);
   };
 
-  const handleAnalysisTypeChange = (next: AnalysisType) => {
-    if (next === analysisType) return;
-    setAnalysisType(next);
-    reset();
-    setResultStamp(null);
-    setEditingCase(false);
-  };
+  const analysisTypeRef = useRef(analysisType);
+  analysisTypeRef.current = analysisType;
+
+  const handleAnalysisTypeChange = useCallback(
+    (next: AnalysisType) => {
+      if (next === analysisTypeRef.current) return;
+      setAnalysisType(next);
+      reset();
+      setResultStamp(null);
+      setEditingCase(false);
+    },
+    [reset],
+  );
+
+  const handleToggleLens = useCallback(() => {
+    setShowLens((value) => !value);
+  }, []);
+
+  const handleStartNew = useCallback(() => {
+    setView('nuevo');
+  }, []);
 
   const showCaseStrip = Boolean(result) && !editingCase && view === 'nuevo';
 
@@ -160,7 +177,7 @@ export default function App() {
                   customInstructions={customInstructions}
                   onCustomInstructionsChange={setCustomInstructions}
                   showLens={showLens}
-                  onToggleLens={() => setShowLens((value) => !value)}
+                  onToggleLens={handleToggleLens}
                   onSubmit={handleSubmit}
                   onLoadDemo={handleLoadDemo}
                   loading={loading}
@@ -207,9 +224,16 @@ export default function App() {
                         {resultStamp ? longDate.format(new Date(resultStamp)) : ''}
                       </span>
                     </div>
-                    <CopyButton textToCopy={formatResultForClipboard(decision, result)} />
+                    <CopyButton
+                      getText={async () => {
+                        const { formatResultForClipboard } = await import('./utils/formatClipboard');
+                        return formatResultForClipboard(decision, result);
+                      }}
+                    />
                   </div>
-                  <AnalysisView result={result} />
+                  <Suspense fallback={<p className="label py-8">Cargando lectura…</p>}>
+                    <AnalysisView result={result} />
+                  </Suspense>
                 </div>
               )}
             </section>
@@ -238,12 +262,14 @@ export default function App() {
                 </div>
               )}
             </div>
-            <ArchiveList
-              history={history}
-              onDelete={deleteItem}
-              onRestore={restoreItem}
-              onStartNew={() => setView('nuevo')}
-            />
+            <Suspense fallback={<p className="label py-8">Cargando archivo…</p>}>
+              <ArchiveList
+                history={history}
+                onDelete={deleteItem}
+                onRestore={restoreItem}
+                onStartNew={handleStartNew}
+              />
+            </Suspense>
           </div>
         )}
       </main>

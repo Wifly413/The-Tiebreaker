@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from './Icons';
 
 type CopyStatus = 'idle' | 'copied' | 'failed';
 
@@ -9,11 +9,16 @@ const LABEL: Record<CopyStatus, string> = {
   failed: 'No se pudo copiar',
 };
 
+interface CopyButtonProps {
+  textToCopy?: string;
+  getText?: () => string | Promise<string>;
+}
+
 /**
  * El texto visible es el nombre accesible: no se sobrescribe con aria-label.
  * El resultado se anuncia en una región viva que existe desde el primer render.
  */
-export function CopyButton({ textToCopy }: { textToCopy: string }) {
+export function CopyButton({ textToCopy, getText }: CopyButtonProps) {
   const [status, setStatus] = useState<CopyStatus>('idle');
   const timer = useRef<number | undefined>(undefined);
 
@@ -22,7 +27,8 @@ export function CopyButton({ textToCopy }: { textToCopy: string }) {
   const handleCopy = async () => {
     window.clearTimeout(timer.current);
     try {
-      await navigator.clipboard.writeText(textToCopy);
+      const content = getText ? await getText() : (textToCopy ?? '');
+      await navigator.clipboard.writeText(content);
       setStatus('copied');
     } catch {
       setStatus('failed');

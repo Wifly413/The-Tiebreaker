@@ -270,12 +270,32 @@ async function main() {
   /* -------------------------------------------------------------- estático */
 
   if (fs.existsSync(path.join(root, 'dist', 'index.html'))) {
-    const home = await call(mainPort, '/');
+    const home = await call(mainPort, '/', { headers: { 'Accept-Encoding': 'br, gzip' } });
     check('el front compilado se sirve en /', home.status === 200 && home.text.includes('The Tiebreaker'), String(home.status));
+    check(
+      'index.html usa Cache-Control: no-cache y compresión Brotli',
+      home.headers.get('cache-control') === 'no-cache' && home.headers.get('content-encoding') === 'br',
+      `cc=${home.headers.get('cache-control')} enc=${home.headers.get('content-encoding')}`,
+    );
     const deepLink = await call(mainPort, '/archivo');
     check('una ruta profunda devuelve el index (SPA)', deepLink.status === 200 && deepLink.text === home.text);
+
+    const assetsDir = path.join(root, 'dist', 'assets');
+    const jsAsset = fs.existsSync(assetsDir)
+      ? fs.readdirSync(assetsDir).find((name) => name.endsWith('.js'))
+      : null;
+    if (jsAsset) {
+      const asset = await call(mainPort, `/assets/${jsAsset}`, { headers: { 'Accept-Encoding': 'br, gzip' } });
+      check(
+        'los activos /assets/* se sirven precomprimidos con caché inmutable',
+        asset.status === 200
+          && asset.headers.get('content-encoding') === 'br'
+          && (asset.headers.get('cache-control') || '').includes('immutable'),
+        `${jsAsset} enc=${asset.headers.get('content-encoding')}`,
+      );
+    }
   } else {
-    skipped += 2;
+    skipped += 4;
     console.warn('SKIP  front estático: no hay dist/ (ejecuta npm run build para probarlo)');
   }
 

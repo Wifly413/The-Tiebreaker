@@ -4,6 +4,8 @@
  * sustituye por Render Key Value sin tocar la API de este módulo.
  */
 
+const MAX_TRACKED_IPS = 10_000;
+
 export function createLimiter({ windowMs, max, dailyLimit }) {
   /** @type {Map<string, { start: number, count: number }>} */
   const windows = new Map();
@@ -39,6 +41,11 @@ export function createLimiter({ windowMs, max, dailyLimit }) {
       const now = Date.now();
       const entry = windows.get(ip);
       if (!entry || now - entry.start > windowMs) {
+        if (!entry && windows.size >= MAX_TRACKED_IPS) {
+          // Evict oldest tracked IP to keep memory bounded under flood/bot traffic.
+          const oldest = windows.keys().next().value;
+          if (oldest !== undefined) windows.delete(oldest);
+        }
         windows.set(ip, { start: now, count: 1 });
         dayCount += 1;
         return { ok: true };
