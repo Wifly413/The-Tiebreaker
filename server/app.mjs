@@ -6,6 +6,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 import { readConfig, isProviderConfigured, APP_VERSION } from './config.mjs';
 import { createLimiter } from './rateLimit.mjs';
@@ -57,6 +58,8 @@ export function createApp(config = readConfig()) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });
 
@@ -193,19 +196,82 @@ export function createApp(config = readConfig()) {
   const hasBuild = fs.existsSync(indexFile);
 
   if (hasBuild) {
+    const assetsDir = path.join(distDir, 'assets');
+    const precompressedAssets = new Map();
+    if (fs.existsSync(assetsDir)) {
+      for (const name of fs.readdirSync(assetsDir)) {
+        if (name.endsWith('.br') || name.endsWith('.gz')) {
+          precompressedAssets.set(`/${name}`, path.join(assetsDir, name));
+        }
+      }
+    }
+
+    const CONTENT_TYPES = {
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.svg': 'image/svg+xml; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+    };
+
+    // Sirve activos precomprimidos (.br / .gz) sin gastar CPU por petición.
+    app.use('/assets', (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      const accept = req.get('accept-encoding') || '';
+      const ext = path.extname(req.path);
+      const contentType = CONTENT_TYPES[ext];
+      if (!contentType) return next();
+
+      const encoding =
+        accept.includes('br') && precompressedAssets.has(`${req.path}.br`)
+          ? 'br'
+          : accept.includes('gzip') && precompressedAssets.has(`${req.path}.gz`)
+            ? 'gzip'
+            : null;
+      if (!encoding) return next();
+
+      res.setHeader('Content-Encoding', encoding);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.sendFile(precompressedAssets.get(`${req.path}.${encoding}`));
+    });
+
     app.use(
       '/assets',
-      express.static(path.join(distDir, 'assets'), {
+      express.static(assetsDir, {
         immutable: true,
         maxAge: '1y',
         fallthrough: true,
       }),
     );
     app.use(express.static(distDir, { index: false, maxAge: '10m' }));
+
+    // Cachea index.html en memoria (crudo, br y gz) para servir rutas SPA sin I/O de disco.
+    const indexRaw = fs.readFileSync(indexFile);
+    const indexBr = zlib.brotliCompressSync(indexRaw, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
+    });
+    const indexGz = zlib.gzipSync(indexRaw, { level: 9 });
+
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       if (!req.accepts('html')) return next();
-      res.sendFile(indexFile);
+
+      const accept = req.get('accept-encoding') || '';
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Vary', 'Accept-Encoding');
+
+      if (accept.includes('br')) {
+        res.setHeader('Content-Encoding', 'br');
+        return res.send(indexBr);
+      }
+      if (accept.includes('gzip')) {
+        res.setHeader('Content-Encoding', 'gzip');
+        return res.send(indexGz);
+      }
+      return res.send(indexRaw);
     });
   } else {
     app.get('/', (req, res) => {

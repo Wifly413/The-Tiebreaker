@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Loader2, Plus, Minus } from 'lucide-react';
+import { Loader2, Plus, Minus } from './Icons';
 import type { AnalysisType } from '../types/analysis';
 import type { ServiceState } from '../hooks/useServiceStatus';
 import { METHODS } from '../constants/methods';
@@ -132,7 +132,7 @@ export function DossierForm({
                 key={method.id}
                 method={method}
                 selected={method.id === analysisType}
-                onSelect={() => onAnalysisTypeChange(method.id)}
+                onSelect={onAnalysisTypeChange}
               />
             ))}
           </div>

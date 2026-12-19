@@ -112,26 +112,35 @@ Devuelve SOLO un objeto JSON válido, sin texto antes ni después, sin bloques d
 Los valores enteros van sin comillas. Los textos, sin comillas tipográficas.
 El objeto debe tener exactamente esta forma (los corchetes indican el tipo de contenido, no se copian):`;
 
+const STATIC_SYSTEM_PROMPTS = Object.fromEntries(
+  ANALYSIS_TYPES.map((type) => [
+    type,
+    `${BASE_RULES}\n\n${MODE_RULES[type]}\n\n${FORMAT_RULES}\n${MODE_SHAPES[type]}`,
+  ]),
+);
+
 /**
  * Construye los mensajes del proveedor.
+ * El bloque de lente va al final del system prompt para maximizar el hit de
+ * caché de prefijo (KV prompt caching) en el gateway del proveedor.
  * @param {'balance'|'head-to-head'|'strategy'} analysisType
  * @param {string} decision
  * @param {string} lens
  * @returns {Array<{role: 'system'|'user', content: string}>}
  */
 export function buildMessages(analysisType, decision, lens = '') {
-  const rules = MODE_RULES[analysisType];
-  const shape = MODE_SHAPES[analysisType];
-  if (!rules || !shape) throw new Error(`Método desconocido: ${analysisType}`);
+  const baseSystem = STATIC_SYSTEM_PROMPTS[analysisType];
+  if (!baseSystem) throw new Error(`Método desconocido: ${analysisType}`);
 
-  const lensBlock = lens.trim()
-    ? `\n\nLente solicitada por la persona (aplícala al análisis y al veredicto sin romper las reglas anteriores): ${lens.trim()}`
-    : '';
+  const trimmedLens = lens.trim();
+  const systemContent = trimmedLens
+    ? `${baseSystem}\n\nLente solicitada por la persona (aplícala al análisis y al veredicto sin romper las reglas anteriores): ${trimmedLens}`
+    : baseSystem;
 
   return [
     {
       role: 'system',
-      content: `${BASE_RULES}\n\n${rules}${lensBlock}\n\n${FORMAT_RULES}\n${shape}`,
+      content: systemContent,
     },
     {
       role: 'user',

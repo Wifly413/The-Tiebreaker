@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { HISTORY_KEY, MAX_ENTRIES, historyPayload, normalizeHistoryItem, parseStoredHistory } from '../domain/history';
 import type { HistoryItem } from '../types/analysis';
@@ -10,16 +10,20 @@ function localDateStamp(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function loadHistoryFromStorage(): HistoryItem[] {
-  if (typeof window === 'undefined') return [];
+function loadHistoryFromStorage(): { items: HistoryItem[]; needsWrite: boolean } {
+  if (typeof window === 'undefined') return { items: [], needsWrite: false };
 
   let raw: string | null = null;
   try {
     raw = window.localStorage.getItem(HISTORY_KEY);
   } catch {
-    return [];
+    return { items: [], needsWrite: false };
   }
-  return raw ? parseStoredHistory(raw) : [];
+  if (!raw) return { items: [], needsWrite: false };
+  const items = parseStoredHistory(raw);
+  // Solo reescribe en el primer montaje si había formato antiguo o entradas descartadas.
+  const needsWrite = raw !== JSON.stringify(historyPayload(items));
+  return { items, needsWrite };
 }
 
 export interface UseHistoryReturn {
@@ -33,11 +37,21 @@ export interface UseHistoryReturn {
 }
 
 export function useHistory(): UseHistoryReturn {
-  const [history, setHistory] = useState<HistoryItem[]>(loadHistoryFromStorage);
+  const initialRef = useRef<{ items: HistoryItem[]; needsWrite: boolean } | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = loadHistoryFromStorage();
+  }
+  const [history, setHistory] = useState<HistoryItem[]>(initialRef.current.items);
+  const skipFirstWriteRef = useRef(!initialRef.current.needsWrite);
 
-  // Persiste ya en esquema 2: la primera carga migra (o descarta) lo antiguo.
+  // Persiste ya en esquema 2: la primera carga migra (o descarta) lo antiguo,
+  // pero evita escribir de nuevo si localStorage ya estaba limpio o en esquema 2.
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (skipFirstWriteRef.current) {
+      skipFirstWriteRef.current = false;
+      return;
+    }
     try {
       window.localStorage.setItem(HISTORY_KEY, JSON.stringify(historyPayload(history)));
     } catch {

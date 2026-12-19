@@ -1,4 +1,4 @@
-import { PencilLine } from 'lucide-react';
+import { PencilLine } from './Icons';
 import type { MethodSpec } from '../constants/methods';
 import { shortDate } from '../utils/shared';
 

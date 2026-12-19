@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { MethodSpec } from '../constants/methods';
 
 /** Esquemas del instrumento: balanza, matriz y cuadrantes. Nada de iconos genéricos. */
@@ -57,10 +58,10 @@ function InstrumentGlyph({ id, className = '' }: { id: MethodSpec['id']; classNa
 interface ModePlateProps {
   method: MethodSpec;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (id: MethodSpec['id']) => void;
 }
 
-export function ModePlate({ method, selected, onSelect }: ModePlateProps) {
+export const ModePlate = memo(function ModePlate({ method, selected, onSelect }: ModePlateProps) {
   // En claro la placa activa es una estampa de tinta; en oscuro se invierte el
   // campo y sería la superficie más brillante de la página, así que se marca
   // con filete y un paso de superficie (la elevación va por filete).
@@ -74,7 +75,7 @@ export function ModePlate({ method, selected, onSelect }: ModePlateProps) {
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={() => onSelect(method.id)}
       aria-pressed={selected}
       className={`group flex h-full flex-col items-start p-3 text-left transition-colors duration-150 sm:justify-between sm:p-4 ${shell}`}
     >
@@ -98,4 +99,4 @@ export function ModePlate({ method, selected, onSelect }: ModePlateProps) {
       </span>
     </button>
   );
-}
+});

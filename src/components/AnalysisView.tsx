@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { AnalysisResult } from '../types/analysis';
 import { ReadingBand } from './ReadingBand';
 import { Followups } from './Followups';
@@ -11,7 +12,7 @@ export interface AnalysisViewProps {
 }
 
 /** Banda de lectura + cuerpo del método + cierre. Los tres métodos comparten el mismo esqueleto. */
-export function AnalysisView({ result, dense = false }: AnalysisViewProps) {
+export const AnalysisView = memo(function AnalysisView({ result, dense = false }: AnalysisViewProps) {
   return (
     <div className={dense ? 'flex flex-col gap-8' : 'flex flex-col gap-12 md:gap-14'}>
       <ReadingBand result={result} dense={dense} />
@@ -23,4 +24,4 @@ export function AnalysisView({ result, dense = false }: AnalysisViewProps) {
       <Followups result={result} dense={dense} />
     </div>
   );
-}
+});

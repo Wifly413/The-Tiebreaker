@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { clamp } from '../utils/shared';
 
 export interface BeamProps {
@@ -98,7 +98,7 @@ function signedNumber(value: number): string {
   return '0';
 }
 
-export function Beam({
+export const Beam = memo(function Beam({
   tilt,
   leftLabel = 'A favor',
   rightLabel = 'En contra',
@@ -285,4 +285,4 @@ export function Beam({
       ) : null}
     </div>
   );
-}
+});
